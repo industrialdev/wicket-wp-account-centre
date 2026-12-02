@@ -2,6 +2,136 @@
 
 <!-- new releases inserted below this line -->
 
+## [1.14.0] - 2026-11-26
+
+### Added
+- **acc:** add the self-serve membership switch callout (WWID-2067) #minor (#77)
+
+### Maintenance
+- sync PR template stub with agent-first spec (#76)
+
+
+## [1.13.0] - 2026-11-25
+
+### Added
+- **acc:** add the Manage Employer member block (WWID-2860) #minor (#74)
+
+
+## [1.12.1] - 2026-11-09
+
+### Fixed
+- **deps:** update vendor dependencies (#73)
+
+
+## [1.12.0] - 2026-11-03
+
+### Added
+- **blocks:** keep the legacy toggle on an older base plugin
+- **blocks:** JSON widget config for the Manage Preferences block
+
+### Fixed
+- **blocks:** show the JSON hide on a never-saved legacy toggle
+
+
+## [1.11.23] - 2026-11-03
+
+### Fixed
+- **job-manager:** run dashboard action handler on ACC pages (#72)
+
+### Documentation
+- adopt the stack PR template format #norelease
+- move engineering docs to atlas, flatten guides, streamline AGENTS.md #norelease (#69)
+
+
+## [1.11.22] - 2026-10-22
+
+### Fixed
+- **orgman:** treat term ends as exclusive in the direct/cascade duration
+- **orgman:** show membership dates in the MDP timezone
+
+
+## [1.11.21] - 2026-10-22
+
+### Fixed
+- **welcome:** bail when no MDP person exists (#67)
+
+
+## [1.11.20] - 2026-10-21
+
+### Fixed
+- **orgman:** harden roster removal against cached MDP failures and grace staleness (WWID-2774) (#66)
+
+
+## [1.11.19] - 2026-10-20
+
+### Fixed
+- **orgman:** make cascade removal actually end memberships (WWID-2816) (#65)
+
+
+## [1.11.18] - 2026-10-20
+
+### Fixed
+- **welcome-block:** add filters for welcome block membership labels (WWID-2793)
+
+### Other
+- rename the filters
+- restore colons
+
+
+## [1.11.17] - 2026-10-15
+
+### Fixed
+- **orgman:** clamp remove end date to org membership end (WWID-2774) (#63)
+
+
+## [1.11.16] - 2026-10-14
+
+### Fixed
+- **orgman:** category allowlist for roster resolution (WWID-2742) (#62)
+
+
+## [1.11.15] - 2026-10-14
+
+### Fixed
+- **orgman:** resolve roster tail members and false removals (WWID-2707) (#61)
+
+
+## [1.11.14] - 2026-10-13
+
+### Added
+- **orgss:** pass hide_org_type and document card toggles (WWID-2710) (#60)
+
+
+## [1.11.13] - 2026-10-06
+
+### Fixed
+- **mdp:** restore primary entry when entries page truncates (WWID-2709) (#59)
+
+
+## [1.11.12] - 2026-10-02
+
+### Fixed
+- **shortcodes:** guard REQUEST_URI reads and org-selector role gating (WWID-2665) (#56)
+
+
+## [1.11.11] - 2026-10-02
+
+### Maintenance
+- **ci:** fail closed when main moves before release push (#57)
+
+
+## [1.11.10] - 2026-09-30
+
+### Fixed
+- break restricted-access redirect loop with one-shot bounce marker (#55)
+
+
+## [1.11.9] - 2026-09-30
+
+### Maintenance
+- **deps:** refresh vendor after composer update (WWID-2650) (#53)
+
+
 ## [1.11.8] - 2026-09-25
 
 ### Fixed
