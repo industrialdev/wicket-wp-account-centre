@@ -68,7 +68,7 @@ final class Service
         $client = $this->client();
 
         if (!$client) {
-            return new WP_Error('me_client_unavailable', 'The MDP client is unavailable.');
+            return new WP_Error('me_client_unavailable', __('The MDP client is unavailable.', 'wicket-acc'));
         }
 
         // The membership filter post-checks every candidate org's status, which
@@ -201,7 +201,7 @@ final class Service
         $client = $this->client();
 
         if (!$client) {
-            return new WP_Error('me_client_unavailable', 'The MDP client is unavailable.');
+            return new WP_Error('me_client_unavailable', __('The MDP client is unavailable.', 'wicket-acc'));
         }
 
         $mode = (string) ($settings['relationship_status_filter'] ?? Settings::MODE_ALL);
@@ -391,7 +391,7 @@ final class Service
             $page++;
 
             if ($hasMore && $page > 100) {
-                return new WP_Error('me_connections_failed', 'Your connections exceed the supported loading limit.', ['status' => 502]);
+                return new WP_Error('me_connections_failed', __('Your connections exceed the supported loading limit.', 'wicket-acc'), ['status' => 502]);
             }
         } while ($hasMore);
 
@@ -429,7 +429,7 @@ final class Service
         $client = $this->client();
 
         if (!$client) {
-            return new WP_Error('me_client_unavailable', 'The MDP client is unavailable.');
+            return new WP_Error('me_client_unavailable', __('The MDP client is unavailable.', 'wicket-acc'));
         }
 
         $types = $this->intersectTypes($allowedTypes, $clientTypes);
@@ -456,7 +456,7 @@ final class Service
         } catch (\Throwable $e) {
             error_log('[wicket-acc manage-employer] search failed: ' . $e->getMessage());
 
-            return new WP_Error('me_search_failed', 'The organization search is temporarily unavailable.', ['status' => 502]);
+            return new WP_Error('me_search_failed', __('The organization search is temporarily unavailable.', 'wicket-acc'), ['status' => 502]);
         }
 
         $results = [];
@@ -597,13 +597,13 @@ final class Service
         $connectionService = $this->connectionService();
 
         if (!$connectionService) {
-            return new WP_Error('me_client_unavailable', 'The MDP client is unavailable.');
+            return new WP_Error('me_client_unavailable', __('The MDP client is unavailable.', 'wicket-acc'));
         }
 
         $relationshipTypes = $this->creatableTypes($relationshipTypes);
 
         if ($relationshipTypes === []) {
-            return new WP_Error('me_no_relationship_types', 'No creatable relationship types are configured for this block.');
+            return new WP_Error('me_no_relationship_types', __('No creatable relationship types are configured for this block.', 'wicket-acc'));
         }
 
         $lockKey = md5($personUuid . '|' . $orgUuid);
@@ -611,7 +611,7 @@ final class Service
         $lockValue = $this->acquireMutationLock($lockKey);
 
         if ($lockValue === null) {
-            return new WP_Error('me_busy', 'An update to this employer is already in progress. Try again in a moment.', ['status' => 429]);
+            return new WP_Error('me_busy', __('An update to this employer is already in progress. Try again in a moment.', 'wicket-acc'), ['status' => 429]);
         }
 
         try {
@@ -671,7 +671,7 @@ final class Service
         $connectionService = $this->connectionService();
 
         if (!$connectionService) {
-            return new WP_Error('me_client_unavailable', 'The MDP client is unavailable.');
+            return new WP_Error('me_client_unavailable', __('The MDP client is unavailable.', 'wicket-acc'));
         }
 
         return $connectionService->endAllActivePersonOrganizationConnections($personUuid, $orgUuid, self::PROTECTED_TYPES, $endsAtIso);
@@ -693,19 +693,19 @@ final class Service
         $client = $this->client();
 
         if (!$client) {
-            return new WP_Error('me_client_unavailable', 'The MDP client is unavailable.');
+            return new WP_Error('me_client_unavailable', __('The MDP client is unavailable.', 'wicket-acc'));
         }
 
         $name = trim($name);
 
         if ($name === '') {
-            return new WP_Error('me_org_name_required', 'An organization name is required.', ['status' => 400]);
+            return new WP_Error('me_org_name_required', __('An organization name is required.', 'wicket-acc'), ['status' => 400]);
         }
 
         $allowed = $this->typeList($allowedTypes);
 
         if ($allowed === []) {
-            return new WP_Error('me_org_type_unavailable', 'No organization types are configured for this block.', ['status' => 400]);
+            return new WP_Error('me_org_type_unavailable', __('No organization types are configured for this block.', 'wicket-acc'), ['status' => 400]);
         }
 
         if (count($allowed) === 1) {
@@ -714,7 +714,7 @@ final class Service
             $candidate = sanitize_key($clientType);
 
             if ($candidate === '' || !in_array($candidate, array_map('strtolower', $allowed), true)) {
-                return new WP_Error('me_org_type_invalid', 'Pick one of the configured organization types.', ['status' => 400]);
+                return new WP_Error('me_org_type_invalid', __('Pick one of the configured organization types.', 'wicket-acc'), ['status' => 400]);
             }
 
             $type = $candidate;
@@ -725,7 +725,7 @@ final class Service
         $lockValue = $this->acquireMutationLock($lockKey);
 
         if ($lockValue === null) {
-            return new WP_Error('me_busy', 'An organization with this name is already being created.', ['status' => 429]);
+            return new WP_Error('me_busy', __('An organization with this name is already being created.', 'wicket-acc'), ['status' => 429]);
         }
 
         try {
@@ -755,13 +755,13 @@ final class Service
             } catch (\Throwable $e) {
                 error_log('[wicket-acc manage-employer] org create failed: ' . $e->getMessage());
 
-                return new WP_Error('me_org_create_failed', 'The organization could not be created.', ['status' => 502]);
+                return new WP_Error('me_org_create_failed', __('The organization could not be created.', 'wicket-acc'), ['status' => 502]);
             }
 
             $uuid = (string) ($response['data']['id'] ?? '');
 
             if ($uuid === '') {
-                return new WP_Error('me_org_create_failed', 'The MDP response carried no organization uuid.', ['status' => 502]);
+                return new WP_Error('me_org_create_failed', __('The MDP response carried no organization uuid.', 'wicket-acc'), ['status' => 502]);
             }
 
             return ['uuid' => $uuid, 'duplicate' => false];
@@ -782,7 +782,7 @@ final class Service
         $client = $this->client();
 
         if (!$client) {
-            return new WP_Error('me_client_unavailable', 'The MDP client is unavailable.');
+            return new WP_Error('me_client_unavailable', __('The MDP client is unavailable.', 'wicket-acc'));
         }
 
         try {
@@ -798,7 +798,7 @@ final class Service
         } catch (\Throwable $e) {
             error_log('[wicket-acc manage-employer] primary write failed: ' . $e->getMessage());
 
-            return new WP_Error('me_primary_write_failed', 'The primary organization could not be saved.', ['status' => 502]);
+            return new WP_Error('me_primary_write_failed', __('The primary organization could not be saved.', 'wicket-acc'), ['status' => 502]);
         }
 
         // Bounded re-read: the fallback worker runs async, but the PATCH echoes
@@ -821,7 +821,7 @@ final class Service
 
         return new WP_Error(
             'me_primary_not_applied',
-            'The MDP accepted the request but the primary organization did not change. The tenant flag is likely off.'
+            __('The MDP accepted the request but the primary organization did not change. The tenant flag is likely off.', 'wicket-acc')
         );
     }
 
@@ -918,7 +918,7 @@ final class Service
         $client = $this->client();
 
         if (!$client) {
-            return new WP_Error('me_client_unavailable', 'The MDP client is unavailable.');
+            return new WP_Error('me_client_unavailable', __('The MDP client is unavailable.', 'wicket-acc'));
         }
 
         try {
@@ -928,7 +928,7 @@ final class Service
         } catch (\Throwable $e) {
             error_log('[wicket-acc manage-employer] org lookup failed: ' . $e->getMessage());
 
-            return new WP_Error('me_org_lookup_failed', 'That organization could not be verified.', ['status' => 502]);
+            return new WP_Error('me_org_lookup_failed', __('That organization could not be verified.', 'wicket-acc'), ['status' => 502]);
         }
 
         $data = $response['data'] ?? null;
@@ -936,7 +936,7 @@ final class Service
         if (!is_array($data) || ($data['id'] ?? '') === '') {
             // A lookup without an id is a missing org, not a typeless one;
             // returning '' here would read as "exists, typeless".
-            return new WP_Error('me_org_not_found', 'That organization does not exist.', ['status' => 404]);
+            return new WP_Error('me_org_not_found', __('That organization does not exist.', 'wicket-acc'), ['status' => 404]);
         }
 
         return (string) ($data['attributes']['type'] ?? '');
@@ -999,7 +999,7 @@ final class Service
         $client = $this->client();
 
         if (!$client) {
-            return new WP_Error('me_client_unavailable', 'The MDP client is unavailable.');
+            return new WP_Error('me_client_unavailable', __('The MDP client is unavailable.', 'wicket-acc'));
         }
 
         try {
@@ -1013,11 +1013,11 @@ final class Service
         } catch (\Throwable $e) {
             error_log('[wicket-acc manage-employer] connections fetch failed: ' . $e->getMessage());
 
-            return new WP_Error('me_connections_failed', 'Your connections could not be loaded.', ['status' => 502]);
+            return new WP_Error('me_connections_failed', __('Your connections could not be loaded.', 'wicket-acc'), ['status' => 502]);
         }
 
         if (!isset($response['data']) || !is_array($response['data'])) {
-            return new WP_Error('me_connections_failed', 'The MDP response carried no connection list.');
+            return new WP_Error('me_connections_failed', __('The MDP response carried no connection list.', 'wicket-acc'));
         }
 
         return [
@@ -1072,7 +1072,7 @@ final class Service
         $client = $this->client();
 
         if (!$client) {
-            return new WP_Error('me_client_unavailable', 'The MDP client is unavailable.');
+            return new WP_Error('me_client_unavailable', __('The MDP client is unavailable.', 'wicket-acc'));
         }
 
         $fields = ['legal_name_en', 'membership_status'];
@@ -1092,7 +1092,7 @@ final class Service
         } catch (\Throwable $e) {
             error_log('[wicket-acc manage-employer] org fetch failed: ' . $e->getMessage());
 
-            return new WP_Error('me_orgs_failed', 'Organization details could not be loaded.', ['status' => 502]);
+            return new WP_Error('me_orgs_failed', __('Organization details could not be loaded.', 'wicket-acc'), ['status' => 502]);
         }
 
         $attributes = $response['data']['attributes'] ?? null;
@@ -1152,7 +1152,7 @@ final class Service
         $client = $this->client();
 
         if (!$client) {
-            return new WP_Error('me_client_unavailable', 'The MDP client is unavailable.');
+            return new WP_Error('me_client_unavailable', __('The MDP client is unavailable.', 'wicket-acc'));
         }
 
         try {
@@ -1162,7 +1162,7 @@ final class Service
         } catch (\Throwable $e) {
             error_log('[wicket-acc manage-employer] primary read failed: ' . $e->getMessage());
 
-            return new WP_Error('me_primary_read_failed', 'The primary organization could not be read.', ['status' => 502]);
+            return new WP_Error('me_primary_read_failed', __('The primary organization could not be read.', 'wicket-acc'), ['status' => 502]);
         }
 
         return (string) ($response['data']['relationships']['primary_organization']['data']['id'] ?? '');
@@ -1179,7 +1179,7 @@ final class Service
         $client = $this->client();
 
         if (!$client) {
-            return new WP_Error('me_client_unavailable', 'The MDP client is unavailable.');
+            return new WP_Error('me_client_unavailable', __('The MDP client is unavailable.', 'wicket-acc'));
         }
 
         $needle = $this->lowerLabel(trim($name));
@@ -1200,7 +1200,7 @@ final class Service
             } catch (\Throwable $e) {
                 error_log('[wicket-acc manage-employer] duplicate check failed: ' . $e->getMessage());
 
-                return new WP_Error('me_org_duplicate_check_failed', 'The duplicate check could not run.', ['status' => 502]);
+                return new WP_Error('me_org_duplicate_check_failed', __('The duplicate check could not run.', 'wicket-acc'), ['status' => 502]);
             }
 
             foreach (($response['data'] ?? []) as $row) {
@@ -1220,7 +1220,7 @@ final class Service
             if ($hasMore && $page > self::DUPLICATE_PAGE_CAP) {
                 error_log('[wicket-acc manage-employer] duplicate check exhausted after ' . self::DUPLICATE_PAGE_CAP . ' pages of ' . self::DUPLICATE_PAGE_SIZE);
 
-                return new WP_Error('me_org_duplicate_check_exhausted', 'The duplicate check could not finish; try a more specific name.', ['status' => 503]);
+                return new WP_Error('me_org_duplicate_check_exhausted', __('The duplicate check could not finish; try a more specific name.', 'wicket-acc'), ['status' => 503]);
             }
         } while ($hasMore);
 

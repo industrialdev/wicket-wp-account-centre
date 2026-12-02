@@ -27,6 +27,31 @@ class TemplateHelper extends Helper
     }
 
     /**
+     * Render the translated "dialog will close automatically" countdown sentence.
+     *
+     * The countdown value is driven client-side by a Datastar signal, so both the
+     * singular and plural sentence are rendered and toggled on the signal value.
+     *
+     * @param string $signal Datastar signal expression holding the seconds remaining.
+     * @return string Escaped HTML markup.
+     */
+    public static function auto_close_countdown_html(string $signal = '$autoCloseCountdown'): string
+    {
+        $count_markup = '<span class="wt_font-semibold" data-text="' . esc_attr($signal) . '"></span>';
+
+        /* translators: %s: number of seconds remaining before the dialog closes. */
+        $singular = _n('This dialog will close automatically in %s second.', 'This dialog will close automatically in %s seconds.', 1, 'wicket-acc');
+        /* translators: %s: number of seconds remaining before the dialog closes. */
+        $plural = _n('This dialog will close automatically in %s second.', 'This dialog will close automatically in %s seconds.', 2, 'wicket-acc');
+
+        return '<span data-show="' . esc_attr($signal . ' === 1') . '">'
+            . sprintf(esc_html($singular), $count_markup)
+            . '</span><span data-show="' . esc_attr($signal . ' !== 1') . '">'
+            . sprintf(esc_html($plural), $count_markup)
+            . '</span>';
+    }
+
+    /**
      * Returns the URL for the Org Management template endpoint.
      *
      * This function returns the home URL with query parameters for hypermedia.
@@ -53,9 +78,9 @@ class TemplateHelper extends Helper
     public static function organization_action_label(string $key): string
     {
         $defaults = [
-            'org_profile' => __('Org. Profile', 'wicket-acc'),
-            'manage_members' => __('Manage Members', 'wicket-acc'),
-            'contact_list' => __('Manage Contact List', 'wicket-acc'),
+            'org_profile' => _x('Org. Profile', 'button label', 'wicket-acc'),
+            'manage_members' => _x('Manage Members', 'button label', 'wicket-acc'),
+            'contact_list' => _x('Manage Contact List', 'button label', 'wicket-acc'),
         ];
         $labels = \WicketORM\Services\ConfigService::getConfig()['presentation']['organization_details']['labels'] ?? [];
         $label = is_array($labels) ? trim((string) ($labels[$key] ?? '')) : '';
@@ -93,7 +118,7 @@ class TemplateHelper extends Helper
      * Format an MDP date string or Unix timestamp for display in the MDP timezone.
      *
      * @param string|int  $value  MDP date string or Unix timestamp.
-     * @param string|null $format PHP date format; defaults to a translatable 'F j, Y'.
+     * @param string|null $format PHP date format; defaults to the site's Date Format setting (Settings > General).
      * @return string Localized date, or '' when empty/unparseable.
      */
     public static function format_mdp_date(string|int $value, ?string $format = null): string
@@ -107,8 +132,11 @@ class TemplateHelper extends Helper
             return '';
         }
 
-        /* translators: PHP date format for membership dates. */
-        $format ??= __('F j, Y', 'wicket-acc');
+        // Respect the site's Date Format setting; fall back to 'F j, Y' only if it is empty.
+        $format ??= (string) get_option('date_format');
+        if ($format === '') {
+            $format = 'F j, Y';
+        }
 
         return (string) wp_date($format, $date->getTimestamp(), $date->getTimezone());
     }
@@ -258,7 +286,7 @@ class TemplateHelper extends Helper
                 'real_path' => $real_template_path ?: 'false',
                 'plugin_dir' => $real_plugin_dir,
             ]);
-            wp_die('Template not found.');
+            wp_die(esc_html_x('Template not found.', 'message', 'wicket-acc'));
             exit;
         }
 
@@ -292,7 +320,7 @@ class TemplateHelper extends Helper
             include $real_template_path;
         } else {
             self::log_error('Template file does not exist: ' . $real_template_path);
-            wp_die('Template not found.');
+            wp_die(esc_html_x('Template not found.', 'message', 'wicket-acc'));
             exit;
         }
     }
