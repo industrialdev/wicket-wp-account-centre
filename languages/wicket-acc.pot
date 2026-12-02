@@ -2,14 +2,14 @@
 # This file is distributed under the same license as the Wicket Account Centre plugin.
 msgid ""
 msgstr ""
-"Project-Id-Version: Wicket Account Centre 1.11.8\n"
+"Project-Id-Version: Wicket Account Centre 1.14.0\n"
 "Report-Msgid-Bugs-To: https://wicket.io\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-09-29T20:11:47+00:00\n"
+"POT-Creation-Date: 2026-12-02T15:18:10+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: wicket-acc\n"
@@ -128,6 +128,12 @@ msgstr ""
 msgid "Re: Pending Membership Request"
 msgstr ""
 
+msgid "Invalid JSON. Correct the syntax before saving."
+msgstr ""
+
+msgid "The widget config must be a JSON object, for example {\"hidePrimaryLanguage\": true}."
+msgstr ""
+
 msgid "Security verification failed. Please try again."
 msgstr ""
 
@@ -170,6 +176,7 @@ msgid "The uploaded file is not a valid image. Please upload a valid image file.
 msgstr ""
 
 #. translators: %d: maximum file size in megabytes.
+#. translators: %d: maximum allowed file size in megabytes.
 #, php-format
 msgid "The uploaded file is too large. Maximum file size allowed is %dMB."
 msgstr ""
@@ -457,6 +464,14 @@ msgid ""
 "}"
 msgstr ""
 
+#. translators: ACF field group: ACC Manage Preferences.
+msgctxt "field placeholder"
+msgid ""
+"{\n"
+"  \"hidePrimaryLanguage\": true\n"
+"}"
+msgstr ""
+
 #. translators: ACF field group: ACC Individual Profile.
 msgid "{\"addresses\": { \"fields\": { \"companyName\": { \"readOnly\": true } } }}"
 msgstr ""
@@ -477,6 +492,10 @@ msgstr ""
 
 #. translators: ACF field group: ACC Individual Profile.
 msgid "<p>This expects JSON data for configuring the widget, supporting all options documented for the MDP JS Widget (<code>fields</code>, <code>sections</code>, <code>resourceLimits</code>, <code>resourcePermissions</code>, and more). Please do not modify unless you know what you are doing.</p><p>Note: <code>rootEl</code>, <code>apiRoot</code>, <code>accessToken</code>, and <code>personId</code>/<code>orgId</code> are always set automatically and any value provided for them here is ignored.</p><p>See <a href=\"https://wicket-core.s3.ca-central-1.amazonaws.com/wicket-widgets-readme-staging.html#createpersonprofile\" target=\"_blank\">full documentation for MDP JS Widgets</a>.</p>"
+msgstr ""
+
+#. translators: ACF field group: ACC Manage Preferences.
+msgid "<p>This expects JSON data for configuring the widget, supporting all options documented for the MDP JS Widget (<code>hidePrimaryLanguage</code>, <code>hideLanguageSpoken</code>, <code>primaryLanguageLabel</code>, and more). Please do not modify unless you know what you are doing.</p><p>Note: <code>rootEl</code>, <code>apiRoot</code>, <code>accessToken</code>, <code>personId</code>, and <code>lang</code> are always set automatically and any value provided for them here is ignored.</p><p>See <a href=\"https://wicket-core.s3.ca-central-1.amazonaws.com/wicket-widgets-readme-staging.html#editpersonpreferences\" target=\"_blank\">full documentation for MDP JS Widgets</a>.</p>"
 msgstr ""
 
 #. translators: ACF field group: ACC Touchpoint Events Calendar, ACC Touchpoint MicroSpec, ACC Touchpoint Pheedloop, ACC Touchpoint Cvent, ACC Touchpoint Zoom.
@@ -863,8 +882,11 @@ msgid "Hide Language Preference"
 msgstr ""
 
 #. translators: ACF field group: ACC Org. Search & Select.
-msgctxt "label"
-msgid "Hide membership status?"
+msgid "Hide membership status on org cards?"
+msgstr ""
+
+#. translators: ACF field group: ACC Org. Search & Select.
+msgid "Hide org type on org cards?"
 msgstr ""
 
 #. translators: ACF field group: ACC Org. Search & Select.
@@ -911,7 +933,7 @@ msgstr ""
 msgid "MDP JSON Sections (Deprecated)"
 msgstr ""
 
-#. translators: ACF field group: ACC Organization Profile, ACC Individual Profile.
+#. translators: ACF field group: ACC Organization Profile, ACC Manage Preferences, ACC Individual Profile.
 msgid "MDP Widget Config (JSON)"
 msgstr ""
 
@@ -927,6 +949,11 @@ msgstr ""
 
 #. translators: ACF field group: ACC Welcome.
 msgid "Member since (Show/Hide)"
+msgstr ""
+
+#. translators: ACF field group: ACC Callouts.
+msgctxt "label"
+msgid "Membership switch"
 msgstr ""
 
 #. translators: ACF field group: ACC Org. Search & Select.
@@ -1306,6 +1333,25 @@ msgstr ""
 msgid "- Passwords do not match"
 msgstr ""
 
+msgctxt "label"
+msgid "ACC Manage Employer"
+msgstr ""
+
+msgid "Lets members view, add, and end their employer relationships."
+msgstr ""
+
+msgctxt "label"
+msgid "account-centre"
+msgstr ""
+
+msgctxt "label"
+msgid "employer"
+msgstr ""
+
+msgctxt "label"
+msgid "organization"
+msgstr ""
+
 msgctxt "product name"
 msgid "Account Centre"
 msgstr ""
@@ -1395,6 +1441,232 @@ msgstr ""
 
 msgctxt "status"
 msgid "NOT CONNECTED"
+msgstr ""
+
+#. translators: %d: minimum number of characters.
+#, php-format
+msgid "The search term needs at least %d characters."
+msgstr ""
+
+msgid "This block is in read-only mode."
+msgstr ""
+
+msgid "That organization id is malformed."
+msgstr ""
+
+msgid "Ending is disabled for this block."
+msgstr ""
+
+msgid "That connection id is malformed."
+msgstr ""
+
+msgid "The end date must be a valid date in YYYY-MM-DD format."
+msgstr ""
+
+msgid "The end date cannot be later than today."
+msgstr ""
+
+msgid "That connection does not belong to your account."
+msgstr ""
+
+msgid "The end date cannot be earlier than the relationship start."
+msgstr ""
+
+msgid "That employer is no longer active."
+msgstr ""
+
+msgid "Creating organizations is disabled."
+msgstr ""
+
+msgid "Primary organization is disabled for this block."
+msgstr ""
+
+msgid "The primary organization must be one of your own employers."
+msgstr ""
+
+msgid "The settings payload is malformed."
+msgstr ""
+
+msgid "The settings token failed verification."
+msgstr ""
+
+msgid "An organization uuid is required."
+msgstr ""
+
+msgid "That organization is not on the allowed list."
+msgstr ""
+
+msgid "The maximum number of employers is already reached."
+msgstr ""
+
+msgid "Too many requests. Wait a moment and try again."
+msgstr ""
+
+msgid "The MDP client is unavailable."
+msgstr ""
+
+msgid "Your connections exceed the supported loading limit."
+msgstr ""
+
+msgid "The organization search is temporarily unavailable."
+msgstr ""
+
+msgid "No creatable relationship types are configured for this block."
+msgstr ""
+
+msgid "An update to this employer is already in progress. Try again in a moment."
+msgstr ""
+
+msgid "An organization name is required."
+msgstr ""
+
+msgid "No organization types are configured for this block."
+msgstr ""
+
+msgid "Pick one of the configured organization types."
+msgstr ""
+
+msgid "An organization with this name is already being created."
+msgstr ""
+
+msgid "The organization could not be created."
+msgstr ""
+
+msgid "The MDP response carried no organization uuid."
+msgstr ""
+
+msgid "The primary organization could not be saved."
+msgstr ""
+
+msgid "The MDP accepted the request but the primary organization did not change. The tenant flag is likely off."
+msgstr ""
+
+msgid "That organization could not be verified."
+msgstr ""
+
+msgid "That organization does not exist."
+msgstr ""
+
+msgid "Your connections could not be loaded."
+msgstr ""
+
+msgid "The MDP response carried no connection list."
+msgstr ""
+
+msgid "Organization details could not be loaded."
+msgstr ""
+
+msgid "The primary organization could not be read."
+msgstr ""
+
+msgid "The duplicate check could not run."
+msgstr ""
+
+msgid "The duplicate check could not finish; try a more specific name."
+msgstr ""
+
+msgctxt "label"
+msgid "Organization Types"
+msgstr ""
+
+msgid "Relationship Type(s) on Organization Creation/Selection"
+msgstr ""
+
+msgid "Display Organizations with Membership Status"
+msgstr ""
+
+msgctxt "label"
+msgid "All"
+msgstr ""
+
+msgctxt "label"
+msgid "Active only"
+msgstr ""
+
+msgctxt "label"
+msgid "Inactive"
+msgstr ""
+
+msgctxt "label"
+msgid "Display Relationship Statuses"
+msgstr ""
+
+msgctxt "label"
+msgid "Inactive only"
+msgstr ""
+
+msgctxt "label"
+msgid "Organization Name (Singular)"
+msgstr ""
+
+msgctxt "label"
+msgid "Organization Name (Plural)"
+msgstr ""
+
+msgid "Disable Creating New Organizations"
+msgstr ""
+
+msgid "Organization Type When Creating a New Organization"
+msgstr ""
+
+msgctxt "label"
+msgid "Display Organization Type"
+msgstr ""
+
+msgctxt "label"
+msgid "Display Organization Address"
+msgstr ""
+
+msgctxt "label"
+msgid "Address Format"
+msgstr ""
+
+msgctxt "label"
+msgid "Full address"
+msgstr ""
+
+msgctxt "label"
+msgid "City, Province, Country"
+msgstr ""
+
+msgctxt "label"
+msgid "City, Province"
+msgstr ""
+
+msgctxt "label"
+msgid "Display Membership Status"
+msgstr ""
+
+msgid "Display Relationship Start/End Dates"
+msgstr ""
+
+msgctxt "label"
+msgid "Organizations per Page"
+msgstr ""
+
+msgctxt "label"
+msgid "Hide End Button"
+msgstr ""
+
+msgctxt "label"
+msgid "Removal Alert Title"
+msgstr ""
+
+msgctxt "label"
+msgid "Removal Alert Description"
+msgstr ""
+
+msgctxt "label"
+msgid "Enable Primary Organization"
+msgstr ""
+
+msgid "Hide Primary Organization Tag"
+msgstr ""
+
+msgid "Hide \"Set as Primary\" Button"
+msgstr ""
+
+msgid "No Results Found Message"
 msgstr ""
 
 #. translators: Not available: shown when the membership tier name is missing.
@@ -3934,6 +4206,7 @@ msgctxt "label"
 msgid "New password"
 msgstr ""
 
+msgctxt "help text"
 msgid "Minimum of 8 characters"
 msgstr ""
 
@@ -3943,6 +4216,222 @@ msgstr ""
 
 msgctxt "button label"
 msgid "Change password"
+msgstr ""
+
+#. translators: %s: singular organization label.
+#, php-format
+msgctxt "label"
+msgid "My Current %s(s)"
+msgstr ""
+
+#. translators: %s: singular organization label.
+#, php-format
+msgctxt "label"
+msgid "My Past %s(s)"
+msgstr ""
+
+#. translators: %s: singular organization label.
+#, php-format
+msgctxt "label"
+msgid "My %s(s)"
+msgstr ""
+
+msgctxt "button label"
+msgid "Add employer"
+msgstr ""
+
+msgctxt "button label"
+msgid "End"
+msgstr ""
+
+#. translators: %s: singular organization label.
+#, php-format
+msgctxt "message"
+msgid "Can't find your %s?"
+msgstr ""
+
+#. translators: 1: current page number, 2: total number of pages.
+#, php-format
+msgctxt "count label"
+msgid "Page %1$s of %2$s"
+msgstr ""
+
+msgctxt "label"
+msgid "Present"
+msgstr ""
+
+msgctxt "button label"
+msgid "Dismiss"
+msgstr ""
+
+msgctxt "message"
+msgid "Adding…"
+msgstr ""
+
+msgctxt "message"
+msgid "Employer added."
+msgstr ""
+
+msgctxt "message"
+msgid "Already connected."
+msgstr ""
+
+#. translators: %s: error details.
+#, php-format
+msgctxt "message"
+msgid "Added with errors: %s"
+msgstr ""
+
+msgctxt "message"
+msgid "Ending…"
+msgstr ""
+
+#. translators: %1$s: organization name.
+#, php-format
+msgid "%1$s has been removed from your current employers."
+msgstr ""
+
+msgctxt "label"
+msgid "End date"
+msgstr ""
+
+msgctxt "button label"
+msgid "Set as Primary"
+msgstr ""
+
+msgctxt "message"
+msgid "Updating…"
+msgstr ""
+
+#. translators: %1$s: organization name.
+#, php-format
+msgid "%1$s is now your primary employer."
+msgstr ""
+
+msgid "This updates your primary organization in MDP."
+msgstr ""
+
+msgctxt "button label"
+msgid "Rejoin"
+msgstr ""
+
+msgctxt "message"
+msgid "Rejoining…"
+msgstr ""
+
+#. translators: %1$s: organization name.
+#, php-format
+msgid "%1$s was added back to your current employers."
+msgstr ""
+
+msgctxt "label"
+msgid "Organization name"
+msgstr ""
+
+msgctxt "label"
+msgid "Organization type"
+msgstr ""
+
+msgctxt "button label"
+msgid "Create"
+msgstr ""
+
+msgctxt "message"
+msgid "Creating…"
+msgstr ""
+
+#. translators: %1$s: organization name.
+#, php-format
+msgid "%1$s has been created and added to your current employers."
+msgstr ""
+
+#. translators: %1$s: organization name.
+#, php-format
+msgid "An organization named %1$s already exists, so you were connected to that one."
+msgstr ""
+
+msgid "Please enter both an organization name and type."
+msgstr ""
+
+msgid "Saved. The list below is still updating."
+msgstr ""
+
+#. translators: %1$s: number of results.
+#, php-format
+msgctxt "count label"
+msgid "%1$s results found."
+msgstr ""
+
+msgctxt "message"
+msgid "Search failed."
+msgstr ""
+
+msgid "Your employers could not be loaded."
+msgstr ""
+
+msgid "Session expired. Reload the page."
+msgstr ""
+
+msgctxt "message"
+msgid "Request failed."
+msgstr ""
+
+msgctxt "value placeholder"
+msgid "Unknown employer"
+msgstr ""
+
+#. translators: 1: plural organization label, 2: add button label.
+#, php-format
+msgid "You have no current %1$s. Use the \"%2$s\" button above to search for your organization, or create a new record if it doesn't exist yet."
+msgstr ""
+
+#. translators: %s: plural organization label.
+#, php-format
+msgid "You have no past %s on record."
+msgstr ""
+
+#. translators: %s: plural organization label.
+#, php-format
+msgid "Sample preview — no real %s are shown here."
+msgstr ""
+
+msgctxt "message"
+msgid "No employers found."
+msgstr ""
+
+msgctxt "accessibility label"
+msgid "Dismiss"
+msgstr ""
+
+#. translators: %s: plural organization label.
+#, php-format
+msgctxt "label"
+msgid "Current %s"
+msgstr ""
+
+#. translators: %s: plural organization label.
+#, php-format
+msgctxt "label"
+msgid "Past %s"
+msgstr ""
+
+msgctxt "label"
+msgid "Find an organization"
+msgstr ""
+
+msgid "Type at least 3 characters"
+msgstr ""
+
+msgctxt "accessibility label"
+msgid "Search results"
+msgstr ""
+
+msgctxt "field placeholder"
+msgid "Select a type"
+msgstr ""
+
+msgctxt "label"
+msgid "Add an employer"
 msgstr ""
 
 msgctxt "block title"

@@ -80,13 +80,13 @@ class ManageEmployer
             $fields[] = $field;
         }
 
-        $block = Block::make(__('ACC Manage Employer', 'wicket-acc'))
+        $block = Block::make(_x('ACC Manage Employer', 'label', 'wicket-acc'))
             ->setName('wicket-acc/manage-employer')
             ->setIcon('building')
             ->addFields($fields)
             ->setDescription(__('Lets members view, add, and end their employer relationships.', 'wicket-acc'))
             ->setCategory('wicket-account-center')
-            ->setKeywords([__('account-centre', 'wicket-acc'), __('employer', 'wicket-acc'), __('organization', 'wicket-acc')])
+            ->setKeywords([_x('account-centre', 'label', 'wicket-acc'), _x('employer', 'label', 'wicket-acc'), _x('organization', 'label', 'wicket-acc')])
             ->setRenderTemplateFile('manage-employer.hb.php')
             ->setEditorSidebar();
 

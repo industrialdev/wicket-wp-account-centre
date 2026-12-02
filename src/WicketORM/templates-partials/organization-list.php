@@ -402,7 +402,7 @@ if ($roster_mode === 'groups') {
                 <?php endif; ?>
                     <?php if ($grp_card_show_org_name && $group_org_label !== '') : ?>
                         <div class="wt_text-sm wt_text-content wt_mt-1">
-                            <?php echo esc_html(sprintf(_x('Organization: %s', 'label', 'wicket-acc'), $group_org_label)); ?>
+                            <?php echo esc_html(sprintf(/* translators: %s: organization name. */ _x('Organization: %s', 'label', 'wicket-acc'), $group_org_label)); ?>
                         </div>
                     <?php endif; ?>
                     <?php

@@ -130,7 +130,7 @@ $passwordConfirmError = $hasFieldError('user.password_confirmation');
                 'id' => 'password',
                 'label' => _x('New password', 'label', 'wicket-acc'),
                 'hasError' => $passwordError,
-                'helpText' => __('Minimum of 8 characters', 'wicket-acc'),
+                'helpText' => _x('Minimum of 8 characters', 'help text', 'wicket-acc'),
             ],
             [
                 'id' => 'password_confirmation',

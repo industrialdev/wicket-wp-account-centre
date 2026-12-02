@@ -118,7 +118,7 @@ class TemplateHelper extends Helper
      * Format an MDP date string or Unix timestamp for display in the MDP timezone.
      *
      * @param string|int  $value  MDP date string or Unix timestamp.
-     * @param string|null $format PHP date format; defaults to a translatable 'F j, Y'.
+     * @param string|null $format PHP date format; defaults to the site's Date Format setting (Settings > General).
      * @return string Localized date, or '' when empty/unparseable.
      */
     public static function format_mdp_date(string|int $value, ?string $format = null): string
@@ -132,8 +132,11 @@ class TemplateHelper extends Helper
             return '';
         }
 
-        /* translators: PHP date format for membership dates. */
-        $format ??= __('F j, Y', 'wicket-acc');
+        // Respect the site's Date Format setting; fall back to 'F j, Y' only if it is empty.
+        $format ??= (string) get_option('date_format');
+        if ($format === '') {
+            $format = 'F j, Y';
+        }
 
         return (string) wp_date($format, $date->getTimestamp(), $date->getTimezone());
     }

@@ -26,6 +26,11 @@ _x('{
   "sections": {...}
 }', 'field placeholder', 'wicket-acc');
 
+/* translators: ACF field group: ACC Manage Preferences. */
+_x('{
+  "hidePrimaryLanguage": true
+}', 'field placeholder', 'wicket-acc');
+
 /* translators: ACF field group: ACC Individual Profile. */
 __('{"addresses": { "fields": { "companyName": { "readOnly": true } } }}', 'wicket-acc');
 
@@ -40,6 +45,9 @@ __('<p>This expects JSON data for configuring the widget, supporting all options
 
 /* translators: ACF field group: ACC Individual Profile. */
 __('<p>This expects JSON data for configuring the widget, supporting all options documented for the MDP JS Widget (<code>fields</code>, <code>sections</code>, <code>resourceLimits</code>, <code>resourcePermissions</code>, and more). Please do not modify unless you know what you are doing.</p><p>Note: <code>rootEl</code>, <code>apiRoot</code>, <code>accessToken</code>, and <code>personId</code>/<code>orgId</code> are always set automatically and any value provided for them here is ignored.</p><p>See <a href="https://wicket-core.s3.ca-central-1.amazonaws.com/wicket-widgets-readme-staging.html#createpersonprofile" target="_blank">full documentation for MDP JS Widgets</a>.</p>', 'wicket-acc');
+
+/* translators: ACF field group: ACC Manage Preferences. */
+__('<p>This expects JSON data for configuring the widget, supporting all options documented for the MDP JS Widget (<code>hidePrimaryLanguage</code>, <code>hideLanguageSpoken</code>, <code>primaryLanguageLabel</code>, and more). Please do not modify unless you know what you are doing.</p><p>Note: <code>rootEl</code>, <code>apiRoot</code>, <code>accessToken</code>, <code>personId</code>, and <code>lang</code> are always set automatically and any value provided for them here is ignored.</p><p>See <a href="https://wicket-core.s3.ca-central-1.amazonaws.com/wicket-widgets-readme-staging.html#editpersonpreferences" target="_blank">full documentation for MDP JS Widgets</a>.</p>', 'wicket-acc');
 
 /* translators: ACF field group: ACC Touchpoint Events Calendar, ACC Touchpoint MicroSpec, ACC Touchpoint Pheedloop, ACC Touchpoint Cvent, ACC Touchpoint Zoom. */
 __('Configure events touchpoints display.', 'wicket-acc');
@@ -297,7 +305,10 @@ __('Hide Alternate Name Field', 'wicket-acc');
 _x('Hide Language Preference', 'label', 'wicket-acc');
 
 /* translators: ACF field group: ACC Org. Search & Select. */
-_x('Hide membership status?', 'label', 'wicket-acc');
+__('Hide membership status on org cards?', 'wicket-acc');
+
+/* translators: ACF field group: ACC Org. Search & Select. */
+__('Hide org type on org cards?', 'wicket-acc');
 
 /* translators: ACF field group: ACC Org. Search & Select. */
 _x('Hide remove buttons?', 'label', 'wicket-acc');
@@ -326,7 +337,7 @@ __('MDP JSON Fields (Deprecated)', 'wicket-acc');
 /* translators: ACF field group: ACC Organization Profile, ACC Individual Profile. */
 __('MDP JSON Sections (Deprecated)', 'wicket-acc');
 
-/* translators: ACF field group: ACC Organization Profile, ACC Individual Profile. */
+/* translators: ACF field group: ACC Organization Profile, ACC Manage Preferences, ACC Individual Profile. */
 __('MDP Widget Config (JSON)', 'wicket-acc');
 
 /* translators: ACF field group: ACC Main Options. */
@@ -337,6 +348,9 @@ _x('Maple LMS', 'label', 'wicket-acc');
 
 /* translators: ACF field group: ACC Welcome. */
 __('Member since (Show/Hide)', 'wicket-acc');
+
+/* translators: ACF field group: ACC Callouts. */
+_x('Membership switch', 'label', 'wicket-acc');
 
 /* translators: ACF field group: ACC Org. Search & Select. */
 __('No results found message', 'wicket-acc');
