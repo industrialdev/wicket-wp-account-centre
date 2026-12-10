@@ -2,6 +2,12 @@
 
 <!-- new releases inserted below this line -->
 
+## [1.14.2] - 2026-12-10
+
+### Fixed
+- **deps:** bundle Illuminate 12 and Carbon 3.15.2 via updated SDK
+
+
 ## [1.14.1] - 2026-12-03
 
 ### Fixed
