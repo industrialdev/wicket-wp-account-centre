@@ -51,7 +51,7 @@ msgstr "Publier une offre d'emploi"
 
 msgctxt "label"
 msgid "Change Password"
-msgstr "Changer le mot de passe"
+msgstr "Modifier le mot de passe"
 
 msgctxt "label"
 msgid "Organization Management"
@@ -190,7 +190,7 @@ msgid "Failed to save the uploaded file. Please try again."
 msgstr "Impossible d'enregistrer le fichier téléversé. Veuillez réessayer."
 
 msgid "Widget-profile-org component is missing. Please update the Wicket Base Plugin."
-msgstr "Le composant widget-profile-org est manquant. Veuillez mettre à jour l'extension Wicket Base Plugin."
+msgstr "Le composant widget-profile-org est manquant. Veuillez mettre à jour l'extension Wicket Base."
 
 msgctxt "label"
 msgid "Additional Info"
@@ -446,7 +446,7 @@ msgstr "Ajouter une ligne"
 
 #. translators: ACF field group: ACC Org. Search & Select.
 msgid "E.g. choice_5_12_1"
-msgstr "Par exemple : choice_5_12_1"
+msgstr "P. ex. choice_5_12_1"
 
 #. translators: ACF field group: ACC Organization Profile.
 msgctxt "field placeholder"
@@ -528,7 +528,7 @@ msgstr "Façon dont les organisations sont désignées sur le site public, par e
 
 #. translators: ACF field group: ACC Org. Search & Select.
 msgid "ID of a checkbox to be checked if a new org gets created. Usually this will be a hidden checkbox used for later conditional logic."
-msgstr "ID d'une case à cocher à cocher lorsqu'une nouvelle organisation est créée. Il s'agit habituellement d'une case masquée utilisée plus tard dans une logique conditionnelle."
+msgstr "ID de la case qui sera cochée lorsqu'une nouvelle organisation est créée. Il s'agit habituellement d'une case masquée utilisée plus tard dans une logique conditionnelle."
 
 #. translators: ACF field group: ACC Touchpoint Events Calendar, ACC Touchpoint MicroSpec, ACC Touchpoint Pheedloop, ACC Touchpoint Cvent, ACC Touchpoint Zoom.
 msgid "If an override URL is set, you must specify a title for that link."
@@ -827,7 +827,7 @@ msgstr "Prénom"
 #. translators: ACF field group: ACC Additional Info.
 msgctxt "label"
 msgid "From"
-msgstr "De"
+msgstr "Du"
 
 #. translators: ACF field group: ACC Callouts.
 msgctxt "label"
@@ -1165,7 +1165,7 @@ msgstr "Titre"
 #. translators: ACF field group: ACC Additional Info.
 msgctxt "label"
 msgid "To"
-msgstr "À"
+msgstr "Au"
 
 #. translators: ACF field group: ACC Touchpoint Maple.
 msgctxt "label"
@@ -1299,7 +1299,7 @@ msgstr "Gabarit %s introuvable"
 
 msgctxt "block title"
 msgid "ACC Change Password"
-msgstr "ACC Changer le mot de passe"
+msgstr "Modifier le mot de passe (ACC)"
 
 msgctxt "label"
 msgid "Form Title"
@@ -2135,7 +2135,7 @@ msgstr "Le téléversement en lot a été traité."
 
 msgctxt "label"
 msgid "Success!"
-msgstr "Succès !"
+msgstr "Réussite !"
 
 #. translators: %s: number of seconds until the page reloads (wrapped in a countdown element).
 #, php-format
@@ -2185,7 +2185,7 @@ msgstr "Fermer"
 #. translators: Notification type label.
 msgctxt "notification type"
 msgid "Success"
-msgstr "Succès"
+msgstr "Réussite"
 
 #. translators: Notification type label.
 msgctxt "notification type"
@@ -2333,7 +2333,7 @@ msgstr "Carboneutre"
 
 msgctxt "label"
 msgid "Certified B Corp"
-msgstr "Certifiée B Corp"
+msgstr "Certifié B Corp"
 
 msgctxt "label"
 msgid "Cruelty Free"
@@ -2384,7 +2384,7 @@ msgstr "Services-conseils"
 
 msgctxt "label"
 msgid "Contract Manufacturing"
-msgstr "Fabrication à forfait"
+msgstr "Fabrication à façon"
 
 msgctxt "label"
 msgid "Display Fixtures"
@@ -2412,7 +2412,7 @@ msgid "Quality Assurance & Laboratory Testing"
 msgstr "Assurance qualité et essais en laboratoire"
 
 msgid "R&D, Formulation & Flavouring"
-msgstr "R et D, formulation et aromatisation"
+msgstr "R-D, formulation et aromatisation"
 
 msgctxt "label"
 msgid "Research & Data Services"
@@ -3967,7 +3967,7 @@ msgstr "Ce mode de paiement a été défini comme mode par défaut."
 #, php-format
 msgctxt "label"
 msgid "Published: %s"
-msgstr "Publié le : %s"
+msgstr "Publié le %s"
 
 msgctxt "message"
 msgid "No content found."
@@ -4056,7 +4056,7 @@ msgstr "Le fichier doit être une image valide"
 
 msgctxt "label"
 msgid "Success"
-msgstr "Succès"
+msgstr "Réussite"
 
 msgid "Your organization logo has been updated successfully."
 msgstr "Le logo de votre organisation a été mis à jour."
@@ -4232,7 +4232,7 @@ msgstr "Confirmer le nouveau mot de passe"
 
 msgctxt "button label"
 msgid "Change password"
-msgstr "Changer le mot de passe"
+msgstr "Modifier le mot de passe"
 
 #. translators: %s: singular organization label.
 #, php-format
@@ -4270,11 +4270,11 @@ msgstr "Vous ne trouvez pas votre %s ?"
 #, php-format
 msgctxt "count label"
 msgid "Page %1$s of %2$s"
-msgstr "Page %1$s de %2$s"
+msgstr "Page %1$s sur %2$s"
 
 msgctxt "label"
 msgid "Present"
-msgstr "Présent"
+msgstr "Aujourd'hui"
 
 msgctxt "button label"
 msgid "Dismiss"
@@ -4504,7 +4504,7 @@ msgstr "préférences"
 
 msgctxt "block title"
 msgid "ACC Change Profile Picture - Org"
-msgstr "ACC Changer la photo de profil - Org."
+msgstr "Changer la photo de profil (ACC) - Org."
 
 msgctxt "block description"
 msgid "Wicket block for changing the organization logo"
@@ -4552,7 +4552,7 @@ msgstr "[Obsolète] Un bloc Wicket pour le mot de passe"
 
 msgctxt "block title"
 msgid "ACC Change Profile Picture"
-msgstr "ACC Changer la photo de profil"
+msgstr "Changer la photo de profil (ACC)"
 
 msgctxt "block description"
 msgid "Wicket block for Change Profile Picture"
