@@ -891,11 +891,6 @@ msgstr "Masquer le type d'organisation sur les cartes d'organisation ?"
 
 #. translators: ACF field group: ACC Org. Search & Select.
 msgctxt "label"
-msgid "Hide membership status?"
-msgstr "Masquer le statut d'adhésion ?"
-
-#. translators: ACF field group: ACC Org. Search & Select.
-msgctxt "label"
 msgid "Hide remove buttons?"
 msgstr "Masquer les boutons de retrait ?"
 
@@ -1345,17 +1340,9 @@ msgstr "Gestion des employeurs ACC"
 msgid "Lets members view, add, and end their employer relationships."
 msgstr "Permet aux membres de consulter, d'ajouter et de terminer leurs relations avec leurs employeurs."
 
-msgctxt "label"
-msgid "account-centre"
-msgstr "centre-de-compte"
-
-msgctxt "label"
+msgctxt "block keyword"
 msgid "employer"
 msgstr "employeur"
-
-msgctxt "label"
-msgid "organization"
-msgstr "organisation"
 
 msgctxt "product name"
 msgid "Account Centre"
@@ -4223,9 +4210,6 @@ msgctxt "help text"
 msgid "Minimum of 8 characters"
 msgstr "Minimum de 8 caractères"
 
-msgid "Minimum of 8 characters"
-msgstr "Au moins 8 caractères"
-
 msgctxt "label"
 msgid "Confirm new password"
 msgstr "Confirmer le nouveau mot de passe"
@@ -4705,3 +4689,15 @@ msgstr "Bloc de base Wicket. Copiez ce bloc pour en créer un nouveau."
 msgctxt "block keyword"
 msgid "base-block"
 msgstr "bloc-de-base"
+
+
+#. translators: ACF field group: ACC Manage Preferences.
+msgctxt "field placeholder"
+msgid ""
+"{\n"
+"  \"hidePrimaryLanguage\": true\n"
+"}"
+msgstr ""
+"{\n"
+"  \"hidePrimaryLanguage\": true\n"
+"}"

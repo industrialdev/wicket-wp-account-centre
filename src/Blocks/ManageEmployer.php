@@ -86,7 +86,7 @@ class ManageEmployer
             ->addFields($fields)
             ->setDescription(__('Lets members view, add, and end their employer relationships.', 'wicket-acc'))
             ->setCategory('wicket-account-center')
-            ->setKeywords([_x('account-centre', 'label', 'wicket-acc'), _x('employer', 'label', 'wicket-acc'), _x('organization', 'label', 'wicket-acc')])
+            ->setKeywords([_x('account-centre', 'block keyword', 'wicket-acc'), _x('employer', 'block keyword', 'wicket-acc'), _x('organization', 'block keyword', 'wicket-acc')])
             ->setRenderTemplateFile('manage-employer.hb.php')
             ->setEditorSidebar();
 
