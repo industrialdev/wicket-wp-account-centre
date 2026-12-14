@@ -1,7 +1,7 @@
 {
     "name": "industrialdev/wicket-wp-account-centre",
     "description": "Wicket's Account Centre for WordPress",
-    "version": "1.14.0",
+    "version": "1.14.2",
     "extra": {},
     "homepage": "https://wicket.io",
     "keywords": [
@@ -30,6 +30,9 @@
     "config": {
         "allow-plugins": {
             "pestphp/pest-plugin": true
+        },
+        "platform": {
+            "php": "8.2"
         }
     },
     "repositories": [
