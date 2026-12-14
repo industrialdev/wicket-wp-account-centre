@@ -3,7 +3,7 @@
 # This file is distributed under the same license as the Wicket Account Centre package.
 msgid ""
 msgstr ""
-"Project-Id-Version: Wicket Account Centre 1.14.0\n"
+"Project-Id-Version: Wicket Account Centre 1.14.2\n"
 "Report-Msgid-Bugs-To: https://wicket.io\n"
 "POT-Creation-Date: 2026-09-29T20:11:47+00:00\n"
 "PO-Revision-Date: 2026-09-29 20:12+0000\n"
@@ -3484,6 +3484,9 @@ msgstr "Modifier les autorisations de %s"
 msgctxt "label"
 msgid "Edit Permissions"
 msgstr "Modifier les autorisations"
+
+msgid "Could not load member data. Close and reopen this dialog to try again."
+msgstr "Impossible de charger les données du membre. Fermez et rouvrez cette fenêtre pour réessayer."
 
 msgctxt "message"
 msgid "No roles available."
