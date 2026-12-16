@@ -19,6 +19,13 @@
   }
 }
 
+/* Banner page content uses WP constrained layout: its auto margins collapse to 0
+   below the content size, leaving the banner title flush left. Guarded so groups
+   inside .wicket-acc-page (the content area) keep their own layout. */
+.wicket-acc.alignfull.wp-block-wicket-banner .is-layout-constrained:not(.wicket-acc-page .is-layout-constrained) {
+  padding-inline: var(--wicket-acc-padding-md, 1rem);
+}
+
 .wicket_acc-template-default {
   .wicket-acc-container {
     display: flex;
