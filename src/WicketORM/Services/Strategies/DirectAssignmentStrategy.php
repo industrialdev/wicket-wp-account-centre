@@ -6,6 +6,7 @@
 
 namespace WicketORM\Services\Strategies;
 
+use WicketORM\Helpers\RelationshipHelper;
 use WicketORM\Services\ConfigService;
 use WicketORM\Services\ConnectionService;
 use WicketORM\Services\MembershipService;
@@ -104,10 +105,17 @@ class DirectAssignmentStrategy implements RosterManagementStrategy
             $relationship_description = is_string($relationship_description) ? sanitize_textarea_field($relationship_description) : '';
 
             // The form only offers labels.custom keys; drop anything else so a crafted
-            // POST cannot stamp arbitrary slugs onto the MDP.
+            // POST cannot stamp arbitrary slugs onto the MDP. Comparison is normalized
+            // so config keys with different casing or hyphenation still validate.
             $custom_types = $config['relationships']['labels']['custom'] ?? [];
-            if ($relationship_type !== '' && !empty($custom_types) && !array_key_exists($relationship_type, $custom_types)) {
-                $relationship_type = '';
+            if ($relationship_type !== '' && !empty($custom_types)) {
+                $normalized_custom_keys = array_map([RelationshipHelper::class, 'normalize_relationship_type'], array_keys($custom_types));
+                if (!in_array(RelationshipHelper::normalize_relationship_type($relationship_type), $normalized_custom_keys, true)) {
+                    $logger->warning('Dropping posted relationship type not present in labels.custom', array_merge($log_context, [
+                        'relationship_type' => $relationship_type,
+                    ]));
+                    $relationship_type = '';
+                }
             }
 
             $membership_uuid = $this->resolveMembershipUuid($org_id, $context);
@@ -150,8 +158,12 @@ class DirectAssignmentStrategy implements RosterManagementStrategy
                     }
                 }
 
+                // Compare normalized: MDP may store hyphenated slugs, and the guard must
+                // match them against wanted types before creating a duplicate connection.
+                $normalized_existing_types = array_map([RelationshipHelper::class, 'normalize_relationship_type'], $existing_types);
+
                 foreach ($wanted_types as $wanted_type) {
-                    if (in_array($wanted_type, $existing_types, true)) {
+                    if (in_array(RelationshipHelper::normalize_relationship_type($wanted_type), $normalized_existing_types, true)) {
                         continue;
                     }
 
@@ -177,6 +189,11 @@ class DirectAssignmentStrategy implements RosterManagementStrategy
                     $response_connection = $this->connectionService()->createConnection($connection_payload);
 
                     if (is_wp_error($response_connection)) {
+                        $logger->error('Failed to create connection', array_merge($log_context, [
+                            'relationship_type' => $wanted_type,
+                            'error' => $response_connection->get_error_message(),
+                        ]));
+
                         return new WP_Error(
                             'connection_creation_failed',
                             $response_connection->get_error_message() ?? 'Failed to add employee connection'

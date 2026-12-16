@@ -296,6 +296,8 @@ class CascadeStrategy implements RosterManagementStrategy
                     'repair_stale_relationship' => $repair_stale_relationship,
                     'protected_relationship_types' => array_values($protected_types),
                     'resolved_relationship_type_for_new_connection' => $relationship_type,
+                    'default_relationship_type' => $default_relationship_type,
+                    'additional_relationship_type' => $relationship_type,
                 ]));
                 if ($has_relationship && $repair_stale_relationship) {
                     $logger->info('[OrgMan] Cascade stale relationship detected without membership', array_merge($log_context, [
@@ -322,18 +324,36 @@ class CascadeStrategy implements RosterManagementStrategy
 
                 if (!$has_relationship) {
                     // Default and additional types are parallel active connections on
-                    // the MDP; create each wanted type. Cascade fires off defaults.type,
-                    // so it must exist even when an additional type was posted. The
-                    // description belongs to the posted additional type only.
+                    // the MDP; create each wanted type that is not already present.
+                    // Cascade fires off defaults.type, so it must exist even when an
+                    // additional type was posted. The description follows the posted
+                    // type, falling back to the default when nothing was posted (the
+                    // pre-parallel behavior). After the stale-repair end-date, protected
+                    // types may still be active, so the guard below must re-check them.
                     $wanted_types = array_values(array_unique(array_filter([$default_relationship_type, $relationship_type])));
+                    $description_for = $relationship_type !== '' ? $relationship_type : $default_relationship_type;
+
+                    $active_connections = $this->connectionService()->getActivePersonOrganizationConnections($person_uuid, $org_id);
+                    if (is_wp_error($active_connections)) {
+                        return $active_connections;
+                    }
+
+                    $existing_types = [];
+                    foreach ($active_connections as $active_connection) {
+                        $existing_types[] = \WicketORM\Helpers\RelationshipHelper::normalize_relationship_type((string) ($active_connection['attributes']['type'] ?? ''));
+                    }
 
                     foreach ($wanted_types as $wanted_type) {
+                        if (in_array(\WicketORM\Helpers\RelationshipHelper::normalize_relationship_type($wanted_type), $existing_types, true)) {
+                            continue;
+                        }
+
                         $connection_payload = $this->connectionService()->buildConnectionPayload(
                             $person_uuid,
                             $org_id,
                             'person_to_organization',
                             $wanted_type,
-                            $wanted_type === $relationship_type ? $relationship_description : ''
+                            $wanted_type === $description_for ? $relationship_description : ''
                         );
 
                         // Surface a payload-build failure directly instead of letting
@@ -675,7 +695,7 @@ class CascadeStrategy implements RosterManagementStrategy
     {
         // defaults.type drives the MDP cascade, so it stays the always-present
         // connection; a posted type is an ADDITIONAL relationship, not a replacement.
-        $default_relationship_type = (string) \WicketORM\Helpers\RelationshipHelper::get_default_relationship_type();
+        $default_relationship_type = sanitize_key((string) \WicketORM\Helpers\RelationshipHelper::get_default_relationship_type());
         $relationship_type = $context['relationship_type'] ?? $member_data['relationship_type'] ?? '';
         $relationship_type = is_string($relationship_type) ? sanitize_key($relationship_type) : '';
         $relationship_description = $context['relationship_description'] ?? $member_data['relationship_description'] ?? '';
