@@ -2,6 +2,12 @@
 
 <!-- new releases inserted below this line -->
 
+## [1.14.3] - 2026-12-16
+
+### Fixed
+- **css:** keep ACC banner title inset at narrow viewports (WWID-3339) (#79)
+
+
 ## [1.14.2] - 2026-12-10
 
 ### Fixed
