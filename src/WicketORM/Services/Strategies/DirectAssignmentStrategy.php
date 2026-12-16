@@ -94,23 +94,20 @@ class DirectAssignmentStrategy implements RosterManagementStrategy
             $base_member_role = $config['member_management']['addition']['base_member_role'] ?? 'member';
             $auto_assign_roles = $config['member_management']['addition']['auto_assign_roles'] ?? [];
 
-            // Use relationship type from context if provided, otherwise fall back to
-            // the configured addition default. When neither is set (e.g. the add-member
-            // form's relationship-type field is disabled), leave it empty and send no
-            // type at all rather than fabricating an unrecognized slug — the MDP will
-            // then apply the tenant's own default relationship instead of rejecting a
-            // bogus value.
-            $relationship_type = !empty($context['relationship_type'])
-                ? $context['relationship_type']
-                : ($config['relationships']['addition']['type'] ?? '');
+            // addition.type is the default person-to-org relationship every new roster
+            // member must carry (MDP tenant default, e.g. Employee); empty on tenants
+            // without one, so no connection is fabricated for them. A posted type is an
+            // ADDITIONAL relationship layered on top of the default, not a replacement.
+            $default_relationship_type = sanitize_key((string) ($config['relationships']['addition']['type'] ?? ''));
+            $relationship_type = sanitize_key((string) ($context['relationship_type'] ?? ''));
             $relationship_description = $context['relationship_description'] ?? $member_data['relationship_description'] ?? '';
             $relationship_description = is_string($relationship_description) ? sanitize_textarea_field($relationship_description) : '';
 
-            // Map custom relationship types to Wicket API types if needed
+            // The form only offers labels.custom keys; drop anything else so a crafted
+            // POST cannot stamp arbitrary slugs onto the MDP.
             $custom_types = $config['relationships']['labels']['custom'] ?? [];
-            if (isset($custom_types[$relationship_type])) {
-                // This is a custom relationship type - we'll use it as-is
-                // Future enhancement: map to actual Wicket relationship types if needed
+            if ($relationship_type !== '' && !empty($custom_types) && !array_key_exists($relationship_type, $custom_types)) {
+                $relationship_type = '';
             }
 
             $membership_uuid = $this->resolveMembershipUuid($org_id, $context);
@@ -134,22 +131,36 @@ class DirectAssignmentStrategy implements RosterManagementStrategy
                     return $has_relationship;
                 }
 
-                // Only create a person-to-organization relationship when one was
-                // actually chosen/configured. With no resolved type the MDP would
-                // simply stamp its own default org relationship (surfacing as
-                // "Main Contact" on this tenant), assigning a contact role the
-                // membership manager never selected. Members added without a
-                // relationship type are plain members: the membership seat below is
-                // their org linkage, and they render correctly with no relationship
-                // label. A relationship description alone (no type) has nowhere to
-                // live, so it is intentionally skipped in that case too.
-                if (!$has_relationship && $relationship_type !== '') {
+                // Default and additional types are parallel active connections on the
+                // MDP; create each wanted type that is not already present. With no
+                // configured default and nothing posted, skip entirely: a typeless
+                // connection would make the MDP stamp its own default ("Main Contact"
+                // on this tenant), a role the membership manager never selected. The
+                // description belongs to the posted additional type only.
+                $wanted_types = array_values(array_unique(array_filter([$default_relationship_type, $relationship_type])));
+                $existing_types = [];
+                if ($has_relationship) {
+                    $active_connections = $this->connectionService()->getActivePersonOrganizationConnections($person_uuid, $org_id);
+                    if (is_wp_error($active_connections)) {
+                        return $active_connections;
+                    }
+
+                    foreach ($active_connections as $active_connection) {
+                        $existing_types[] = sanitize_key(str_replace(['-', ' '], '_', strtolower(trim((string) ($active_connection['attributes']['type'] ?? '')))));
+                    }
+                }
+
+                foreach ($wanted_types as $wanted_type) {
+                    if (in_array($wanted_type, $existing_types, true)) {
+                        continue;
+                    }
+
                     $connection_payload = $this->connectionService()->buildConnectionPayload(
                         $person_uuid,
                         $org_id,
                         'person_to_organization',
-                        $relationship_type,
-                        $relationship_description
+                        $wanted_type,
+                        $wanted_type === $relationship_type ? $relationship_description : ''
                     );
 
                     // A WP_Error here means the payload could not be built (missing
@@ -171,7 +182,9 @@ class DirectAssignmentStrategy implements RosterManagementStrategy
                             $response_connection->get_error_message() ?? 'Failed to add employee connection'
                         );
                     }
-                } elseif (!$has_relationship) {
+                }
+
+                if (empty($wanted_types)) {
                     $logger->debug('No relationship type resolved; skipping person-to-organization connection', $log_context);
                 }
 

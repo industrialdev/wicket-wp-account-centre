@@ -277,7 +277,7 @@ class CascadeStrategy implements RosterManagementStrategy
                 }
                 $repaired_stale_relationship = false;
 
-                [$relationship_type, $relationship_description] = $this->resolveRelationshipInputs(
+                [$default_relationship_type, $relationship_type, $relationship_description] = $this->resolveRelationshipInputs(
                     $config,
                     $context,
                     $member_data
@@ -321,39 +321,48 @@ class CascadeStrategy implements RosterManagementStrategy
                 }
 
                 if (!$has_relationship) {
-                    // Create person-to-organization connection
-                    $connection_payload = $this->connectionService()->buildConnectionPayload(
-                        $person_uuid,
-                        $org_id,
-                        'person_to_organization',
-                        $relationship_type,
-                        $relationship_description
-                    );
+                    // Default and additional types are parallel active connections on
+                    // the MDP; create each wanted type. Cascade fires off defaults.type,
+                    // so it must exist even when an additional type was posted. The
+                    // description belongs to the posted additional type only.
+                    $wanted_types = array_values(array_unique(array_filter([$default_relationship_type, $relationship_type])));
 
-                    // Surface a payload-build failure directly instead of letting
-                    // createConnection() mask it as "Valid payload array is required."
-                    if (is_wp_error($connection_payload)) {
-                        $logger->error('[OrgMan] Cascade strategy failed to build connection payload', array_merge($log_context, [
-                            'error' => $connection_payload->get_error_message(),
-                        ]));
+                    foreach ($wanted_types as $wanted_type) {
+                        $connection_payload = $this->connectionService()->buildConnectionPayload(
+                            $person_uuid,
+                            $org_id,
+                            'person_to_organization',
+                            $wanted_type,
+                            $wanted_type === $relationship_type ? $relationship_description : ''
+                        );
 
-                        return $connection_payload;
+                        // Surface a payload-build failure directly instead of letting
+                        // createConnection() mask it as "Valid payload array is required."
+                        if (is_wp_error($connection_payload)) {
+                            $logger->error('[OrgMan] Cascade strategy failed to build connection payload', array_merge($log_context, [
+                                'error' => $connection_payload->get_error_message(),
+                            ]));
+
+                            return $connection_payload;
+                        }
+
+                        $connection_response = $this->connectionService()->createConnection($connection_payload);
+
+                        if (is_wp_error($connection_response)) {
+                            $logger->error('[OrgMan] Cascade strategy failed to create connection', array_merge($log_context, [
+                                'error' => $connection_response->get_error_message(),
+                            ]));
+
+                            return new \WP_Error('connection_failed', $connection_response->get_error_message() ?? 'Failed to create organization connection.');
+                        }
                     }
 
-                    $connection_response = $this->connectionService()->createConnection($connection_payload);
-
-                    if (is_wp_error($connection_response)) {
-                        $logger->error('[OrgMan] Cascade strategy failed to create connection', array_merge($log_context, [
-                            'error' => $connection_response->get_error_message(),
-                        ]));
-
-                        return new \WP_Error('connection_failed', $connection_response->get_error_message() ?? 'Failed to create organization connection.');
-                    }
-                    $logger->debug('[OrgMan] Cascade strategy created org connection', $log_context);
+                    $logger->debug('[OrgMan] Cascade strategy created org connections', array_merge($log_context, [
+                        'relationship_types' => $wanted_types,
+                    ]));
                     if ($repaired_stale_relationship) {
                         $logger->info('[OrgMan] Cascade stale relationship recreated', array_merge($log_context, [
-                            'relationship_type' => $relationship_type,
-                            'relationship_description' => $relationship_description,
+                            'relationship_types' => $wanted_types,
                         ]));
                     }
                 }
@@ -655,15 +664,18 @@ class CascadeStrategy implements RosterManagementStrategy
     }
 
     /**
-     * Resolve the relationship payload used for cascade connection creation.
+     * Resolve the default relationship type and the optional posted additional type.
      *
      * @param array $config
      * @param array $context
      * @param array $member_data
-     * @return array{0:string,1:string}
+     * @return array{0:string,1:string,2:string} Default type, additional type, description
      */
     private function resolveRelationshipInputs(array $config, array $context, array $member_data): array
     {
+        // defaults.type drives the MDP cascade, so it stays the always-present
+        // connection; a posted type is an ADDITIONAL relationship, not a replacement.
+        $default_relationship_type = (string) \WicketORM\Helpers\RelationshipHelper::get_default_relationship_type();
         $relationship_type = $context['relationship_type'] ?? $member_data['relationship_type'] ?? '';
         $relationship_type = is_string($relationship_type) ? sanitize_key($relationship_type) : '';
         $relationship_description = $context['relationship_description'] ?? $member_data['relationship_description'] ?? '';
@@ -672,11 +684,8 @@ class CascadeStrategy implements RosterManagementStrategy
         if ($relationship_type && !empty($custom_types) && !array_key_exists($relationship_type, $custom_types)) {
             $relationship_type = '';
         }
-        if (empty($relationship_type)) {
-            $relationship_type = \WicketORM\Helpers\RelationshipHelper::get_default_relationship_type();
-        }
 
-        return [$relationship_type, $relationship_description];
+        return [$default_relationship_type, $relationship_type, $relationship_description];
     }
 
     /**
