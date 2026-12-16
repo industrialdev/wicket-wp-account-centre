@@ -114,5 +114,6 @@ $generator->patchSignals(MemberEditDataSignals::successPayload(
     $person_uuid,
     (string) ($member['relationship_description'] ?? ''),
     $current_roles,
-    (string) ($member['relationship_type'] ?? '')
+    (string) ($member['relationship_type'] ?? ''),
+    (array) ($member['relationship_slugs'] ?? [])
 ));

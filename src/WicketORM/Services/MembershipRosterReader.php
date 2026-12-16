@@ -674,6 +674,11 @@ class MembershipRosterReader
             (array) ($incoming['relationship_slugs'] ?? [])
         )));
 
+        $existing['relationship_slugs_active'] = array_values(array_unique(array_merge(
+            (array) ($existing['relationship_slugs_active'] ?? []),
+            (array) ($incoming['relationship_slugs_active'] ?? [])
+        )));
+
         $existing['person_connection_ids_list'] = array_values(array_unique(array_merge(
             (array) ($existing['person_connection_ids_list'] ?? []),
             (array) ($incoming['person_connection_ids_list'] ?? [])
@@ -722,7 +727,13 @@ class MembershipRosterReader
         $memberRow['relationship_type'] = !empty($relationshipSlugs) ? reset($relationshipSlugs) : null;
         $memberRow['person_connection_ids'] = !empty($personConnectionIds) ? implode(',', $personConnectionIds) : null;
 
-        unset($memberRow['relationship_names_list'], $memberRow['relationship_slugs'], $memberRow['person_connection_ids_list']);
+        // Shipped slugs are the member's active relationship types (display filters excluded); the legacy
+        // single-select seed keeps reading relationship_type.
+        $memberRow['relationship_slugs'] = array_values(array_filter((array) ($memberRow['relationship_slugs_active'] ?? []), static function ($value): bool {
+            return is_string($value) && trim($value) !== '';
+        }));
+
+        unset($memberRow['relationship_names_list'], $memberRow['person_connection_ids_list'], $memberRow['relationship_slugs_active']);
 
         return $memberRow;
     }
@@ -1225,6 +1236,7 @@ class MembershipRosterReader
             $roles = $this->filterDisplayRoles($roles, $displayRoleAllowlist, $displayRoleExcludes);
 
             $relationshipSlugs = [];
+            $activeRelationshipSlugs = [];
             $relationshipNamesBySlug = [];
             $relationshipDescription = null;
             $personConnectionIds = []; // Store all connection IDs for this organization
@@ -1259,6 +1271,9 @@ class MembershipRosterReader
 
                             if ($slug !== '') {
                                 $relationshipSlugs[] = $slug;
+                                if (!empty($conn['attributes']['active'])) {
+                                    $activeRelationshipSlugs[] = $slug;
+                                }
                                 if (!isset($relationshipNamesBySlug[$slug])) {
                                     $relationshipNamesBySlug[$slug] = $this->resolveRelationshipLabel($slug, $relationshipTypeLabels);
                                 }
@@ -1278,6 +1293,7 @@ class MembershipRosterReader
                         }
 
                         $relationshipSlugs = array_values(array_unique($relationshipSlugs));
+                        $activeRelationshipSlugs = array_values(array_unique($activeRelationshipSlugs));
                         if (in_array('primary_contact', $relationshipSlugs, true)) {
                             $relationshipSlugs = array_values(array_diff($relationshipSlugs, ['primary_contact']));
                             array_unshift($relationshipSlugs, 'primary_contact');
@@ -1347,6 +1363,7 @@ class MembershipRosterReader
                 'job_level'             => $personAttributes['job_level'] ?? null,
                 'relationship_names_list' => array_values(array_unique($relationshipNames)),
                 'relationship_slugs'      => array_values(array_unique($relationshipSlugs)),
+                'relationship_slugs_active' => $activeRelationshipSlugs,
                 'relationship_description' => $relationshipDescription,
                 'is_owner'              => (!empty($ownerId) && $personUuid && $personUuid === $ownerId),
                 'person_connection_ids_list' => array_values(array_unique(array_filter(array_map('strval', $personConnectionIds)))),

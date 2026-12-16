@@ -341,6 +341,11 @@ class MemberService
         return $this->writer->updateMemberRelationship($personUuid, $orgUuid, $relationshipType);
     }
 
+    public function updateMemberRelationships($personUuid, $orgUuid, array $baselineTypes, array $desiredTypes)
+    {
+        return $this->writer->updateMemberRelationships($personUuid, $orgUuid, $baselineTypes, $desiredTypes);
+    }
+
     public function updateMemberDescription($personUuid, $orgUuid, $description)
     {
         return $this->writer->updateMemberDescription($personUuid, $orgUuid, $description);
