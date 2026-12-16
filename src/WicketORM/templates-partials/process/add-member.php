@@ -242,6 +242,8 @@ if ('POST' === strtoupper($request_method)) {
             ]);
         }
 
+        WicketORM\Helpers\MemberListRefresh::emitDelayedSeatsPatch($generator, $org_uuid, (string) $cache_membership_uuid);
+
         return;
 
     } catch (Throwable $e) {

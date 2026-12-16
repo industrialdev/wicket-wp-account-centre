@@ -146,7 +146,9 @@ if ('POST' === strtoupper($request_method)) {
             'removeMemberSuccess' => true,
             'membersLoading' => false,
             'autoCloseCountdown' => $remove_auto_close_on_success ? $remove_auto_close_delay_seconds : 0,
-        ], 0, 'remove-countdown', $element_patches);
+        ], 0, 'remove-countdown', $element_patches, static function ($generator) use ($org_uuid, $membership_uuid): void {
+            WicketORM\Helpers\MemberListRefresh::emitDelayedSeatsPatch($generator, $org_uuid, $membership_uuid);
+        });
 
         return;
 
