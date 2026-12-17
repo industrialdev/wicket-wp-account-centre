@@ -2,6 +2,12 @@
 
 <!-- new releases inserted below this line -->
 
+## [1.14.5] - 2026-12-17
+
+### Fixed
+- **orgman:** require edit capability on update-permissions (WWID-3417) (#81)
+
+
 ## [1.14.4] - 2026-12-17
 
 ### Fixed
