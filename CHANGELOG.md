@@ -2,6 +2,12 @@
 
 <!-- new releases inserted below this line -->
 
+## [1.14.4] - 2026-12-17
+
+### Fixed
+- **orgman:** scope css preflight to orgman container (WWID-3418) (#83)
+
+
 ## [1.14.3] - 2026-12-16
 
 ### Fixed
