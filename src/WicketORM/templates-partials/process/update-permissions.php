@@ -41,6 +41,13 @@ if ('POST' === strtoupper($request_method)) {
         return;
     }
 
+    if (!WicketORM\Helpers\PermissionHelper::can_edit_members($org_uuid)) {
+        status_header(200);
+        WicketORM\Helpers\DatastarSSE::renderError(__('You do not have permission to edit members in this organization.', 'wicket-acc'), '#update-permissions-messages', ['editPermissionsSubmitting' => false]);
+
+        return;
+    }
+
     $roles = [];
     if (isset($_POST['roles']) && is_array($_POST['roles'])) {
         $roles = array_map(static function ($role) {
