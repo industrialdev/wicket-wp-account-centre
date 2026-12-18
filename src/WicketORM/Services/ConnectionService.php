@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace WicketORM\Services;
 
+use WicketORM\Helpers\RelationshipHelper;
 use WP_Error;
 
 if (!defined('ABSPATH')) {
@@ -51,7 +52,7 @@ class ConnectionService
      */
     public function ensurePersonConnection(string $personUuid, string $orgUuid, array $overrides = [])
     {
-        $relationshipType = $overrides['type'] ?? \WicketORM\Helpers\RelationshipHelper::get_default_relationship_type();
+        $relationshipType = $overrides['type'] ?? RelationshipHelper::get_default_relationship_type();
         unset($overrides['type']);
 
         $atts = array_merge(['connection_type' => 'person_to_organization'], $overrides);
@@ -565,10 +566,13 @@ class ConnectionService
      *
      * @param string   $person_uuid
      * @param string   $org_id
-     * @param string[] $skip_types  Relationship type slugs to leave untouched (e.g. ['company_admin']).
+     * @param string[] $skip_types Relationship type slugs to leave untouched (e.g. ['company_admin']).
+     * @param string   $ends_at    Explicit end timestamp; null uses the removal anchor.
+     * @param string[] $only_types When non-empty, end ONLY connections of these types;
+     *                                $skip_types is ignored in that mode.
      * @return array|WP_Error
      */
-    public function endActivePersonOrganizationConnections($person_uuid, $org_id, array $skip_types = [], ?string $ends_at = null)
+    public function endActivePersonOrganizationConnections($person_uuid, $org_id, array $skip_types = [], ?string $ends_at = null, array $only_types = [])
     {
         $logger = \Wicket()->log();
         $log_context = [
@@ -598,6 +602,7 @@ class ConnectionService
         }
 
         $normalized_skip_types = $this->normalizeSkipTypes($skip_types);
+        $normalized_only_types = $this->normalizeSkipTypes($only_types);
 
         $ended_ids = [];
         $skipped_ids = [];
@@ -609,11 +614,23 @@ class ConnectionService
             }
 
             $raw_relationship_type = (string) ($connection['attributes']['type'] ?? '');
-            $normalized_relationship_type = sanitize_key(str_replace(['-', ' '], '_', strtolower(trim($raw_relationship_type))));
+            $normalized_relationship_type = RelationshipHelper::normalize_relationship_type($raw_relationship_type);
 
-            // Leave protected relationship types intact so they are not destroyed during repair.
-            // Match by exact raw value OR normalized slug to handle API formatting variants.
-            if (!empty($skip_types)) {
+            // Targeted mode: end only the listed types, skip everything else.
+            if (!empty($only_types)) {
+                if (!in_array($raw_relationship_type, $only_types, true) && !in_array($normalized_relationship_type, $normalized_only_types, true)) {
+                    $skipped_ids[] = $connection_id;
+                    $evaluated[] = [
+                        'connection_id' => $connection_id,
+                        'type_raw' => $raw_relationship_type,
+                        'type_normalized' => $normalized_relationship_type,
+                        'decision' => 'skipped_not_targeted_type',
+                    ];
+                    continue;
+                }
+            } elseif (!empty($skip_types)) {
+                // Leave protected relationship types intact so they are not destroyed during repair.
+                // Match by exact raw value OR normalized slug to handle API formatting variants.
                 if (
                     in_array($raw_relationship_type, $skip_types, true)
                     || in_array($normalized_relationship_type, $normalized_skip_types, true)
@@ -723,7 +740,7 @@ class ConnectionService
             }
 
             $raw_relationship_type = (string) ($connection['attributes']['type'] ?? '');
-            $normalized_relationship_type = sanitize_key(str_replace(['-', ' '], '_', strtolower(trim($raw_relationship_type))));
+            $normalized_relationship_type = RelationshipHelper::normalize_relationship_type($raw_relationship_type);
 
             // Leave protected relationship types intact.
             if (!empty($skip_types)) {
@@ -774,12 +791,10 @@ class ConnectionService
      */
     private function normalizeSkipTypes(array $skip_types): array
     {
-        return array_values(array_unique(array_filter(array_map(static function ($type): string {
-            $normalized = strtolower(trim((string) $type));
-            $normalized = str_replace(['-', ' '], '_', $normalized);
-
-            return sanitize_key($normalized);
-        }, $skip_types))));
+        return array_values(array_unique(array_filter(array_map(
+            static fn ($type): string => RelationshipHelper::normalize_relationship_type((string) $type),
+            $skip_types
+        ))));
     }
 
     /**

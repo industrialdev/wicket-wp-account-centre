@@ -42,7 +42,7 @@ $encodedOrgUuid = rawurlencode((string) $org_uuid);
 
 $update_permissions_endpoint = OrgHelpers\template_url() . 'process/update-permissions';
 $update_permissions_error_actions = "console.error('Failed to update permissions'); \$editPermissionsSubmitting = false; \$membersLoading = false;";
-$edit_permissions_reset_actions = "\$editPermissionsSuccess = false; \$editPermissionsSubmitting = false; \$editPermissionsLoading = false; \$editPermissionsLoadFailed = false; \$currentMemberUuid = ''; \$currentMemberName = ''; \$currentMemberRoles = []; \$currentMemberRelationshipType = ''; \$currentMemberDescription = ''; \$editPermissionsLoadedUuid = ''; \$editPermissionsStagedDescription = ''; \$editPermissionsStagedRoles = []; \$editPermissionsStagedRelationshipType = ''; \$editPermissionsStagedLoadFailed = false; (() => { const messages = document.getElementById('update-permissions-messages'); if (messages) messages.innerHTML = ''; })();";
+$edit_permissions_reset_actions = "\$editPermissionsSuccess = false; \$editPermissionsSubmitting = false; \$editPermissionsLoading = false; \$editPermissionsLoadFailed = false; \$currentMemberUuid = ''; \$currentMemberName = ''; \$currentMemberRoles = []; \$currentMemberRelationshipType = ''; \$currentMemberRelationshipTypes = []; \$currentMemberDescription = ''; \$editPermissionsLoadedUuid = ''; \$editPermissionsStagedDescription = ''; \$editPermissionsStagedRoles = []; \$editPermissionsStagedRelationshipType = ''; \$editPermissionsStagedRelationshipTypes = []; \$editPermissionsStagedLoadFailed = false; (() => { const messages = document.getElementById('update-permissions-messages'); if (messages) messages.innerHTML = ''; })();";
 $remove_member_endpoint = OrgHelpers\template_url() . 'process/remove-member';
 $remove_member_error_actions = "console.error('Failed to remove member'); \$removeMemberSubmitting = false; \$membersLoading = false;";
 
@@ -178,6 +178,7 @@ $available_roles = OrgHelpers\PermissionHelper::filter_role_choices(
 );
 
 $allow_relationship_editing = $orgman_config['member_management']['forms']['add_member']['allow_relationship_type_editing'] ?? false;
+$relationship_management_mode = $orgman_config['member_management']['forms']['add_member']['relationship_management'] ?? '';
 $relationship_types = $orgman_config['relationships']['labels']['custom'] ?? [];
 $show_remove_button = $show_remove_button_by_config && OrgHelpers\PermissionHelper::can_remove_members($org_uuid);
 // When this partial is rendered via the hypermedia endpoint (e.g. a member-search
@@ -554,7 +555,7 @@ $no_members_message = __('No members found.', 'wicket-acc');
 
 <?php if (!$is_hypermedia_request): ?>
 <!-- Edit Permissions Modal - Single modal using pure Datastar -->
-<div class="wt_mt-6" data-signals='{"editPermissionsModalOpen": false, "editPermissionsSubmitting": false, "editPermissionsSuccess": false, "editPermissionsLoading": false, "editPermissionsLoadFailed": false, "currentMemberUuid": "", "currentMemberName": "", "currentMemberRoles": [], "currentMemberRelationshipType": "", "currentMemberDescription": "", "editPermissionsLoadedUuid": "", "editPermissionsStagedDescription": "", "editPermissionsStagedRoles": [], "editPermissionsStagedRelationshipType": "", "editPermissionsStagedLoadFailed": false, "removeMemberModalOpen": false, "removeMemberSubmitting": false, "removeMemberSuccess": false, "currentRemoveMemberUuid": "", "currentRemoveMemberName": "", "currentRemoveMemberEmail": "", "currentRemoveMemberConnectionId": "", "currentRemoveMemberPersonMembershipId": ""}'
+<div class="wt_mt-6" data-signals='{"editPermissionsModalOpen": false, "editPermissionsSubmitting": false, "editPermissionsSuccess": false, "editPermissionsLoading": false, "editPermissionsLoadFailed": false, "currentMemberUuid": "", "currentMemberName": "", "currentMemberRoles": [], "currentMemberRelationshipType": "", "currentMemberRelationshipTypes": [], "currentMemberDescription": "", "editPermissionsLoadedUuid": "", "editPermissionsStagedDescription": "", "editPermissionsStagedRoles": [], "editPermissionsStagedRelationshipType": "", "editPermissionsStagedRelationshipTypes": [], "editPermissionsStagedLoadFailed": false, "removeMemberModalOpen": false, "removeMemberSubmitting": false, "removeMemberSuccess": false, "currentRemoveMemberUuid": "", "currentRemoveMemberName": "", "currentRemoveMemberEmail": "", "currentRemoveMemberConnectionId": "", "currentRemoveMemberPersonMembershipId": ""}'
     data-effect="
         if ($editPermissionsLoadedUuid !== '' && $editPermissionsLoadedUuid === $currentMemberUuid) {
             $editPermissionsLoading = false;
@@ -563,6 +564,7 @@ $no_members_message = __('No members found.', 'wicket-acc');
                 $currentMemberDescription = $editPermissionsStagedDescription;
                 $currentMemberRoles = $editPermissionsStagedRoles;
                 $currentMemberRelationshipType = $editPermissionsStagedRelationshipType;
+                $currentMemberRelationshipTypes = $editPermissionsStagedRelationshipTypes;
             }
             $editPermissionsLoadedUuid = '';
         }
@@ -617,7 +619,28 @@ $no_members_message = __('No members found.', 'wicket-acc');
                 <input type="hidden" name="person_name" data-attr:value="$currentMemberName">
                 <input type="hidden" name="nonce" value="<?php echo esc_attr(wp_create_nonce('wicket-orgman-update-permissions')); ?>">
 
-                <?php if ($allow_relationship_editing && !empty($relationship_types)): ?>
+                <?php if ($relationship_management_mode === 'additional' && !empty($relationship_types)): ?>
+                <input type="hidden" name="relationship_types_present" value="1">
+                <input type="hidden" name="relationship_baseline" data-attr:value="($currentMemberRelationshipTypes || []).join(',')">
+                <div class="wt_mb-6">
+                    <p class="wt_font-bold wt_mb-3"><?php esc_html_e('Additional Relationship Types', 'wicket-acc'); ?></p>
+                    <div class="wt_space-y-2">
+                        <?php foreach ($relationship_types as $type_key => $type_label): ?>
+                            <?php // Member slugs from the reader are normalized; a raw config key would never match and the next save would end that relationship. ?>
+                            <?php $type_slug = OrgHelpers\RelationshipHelper::normalize_relationship_type((string) $type_key); ?>
+                            <div class="wt_flex wt_items-center wt_gap-2">
+                                <label class="wt_flex wt_items-center wt_gap-2 wt_cursor-pointer">
+                                    <input type="checkbox" name="relationship_types[]" value="<?php echo esc_attr($type_slug); ?>"
+                                        class="form-checkbox wt_h-4 wt_w-4 wt_text-bg-interactive wt_rounded wt_focus_ring-bg-interactive"
+                                        data-attr:checked="($currentMemberRelationshipTypes || []).includes('<?php echo esc_js($type_slug); ?>')"
+                                        data-attr:disabled="$editPermissionsLoading || $editPermissionsLoadFailed">
+                                    <span class="wt_text-sm wt_text-content"><?php echo esc_html($type_label); ?></span>
+                                </label>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+                <?php elseif ($allow_relationship_editing && !empty($relationship_types)): ?>
                 <div class="wt_mb-6">
                     <label class="wt_block wt_text-sm wt_font-medium wt_mb-2" for="edit-member-relationship-type">
                         <?php esc_html_e('Relationship Type', 'wicket-acc'); ?>

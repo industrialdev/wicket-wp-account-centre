@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace WicketORM\Services;
 
+use WicketORM\Helpers\RelationshipHelper;
 use WicketORM\Services\Strategies\RosterManagementStrategy;
 
 /**
@@ -543,6 +544,144 @@ class MembershipRosterWriter
         } catch (\Exception $e) {
             return new \WP_Error('update_exception', 'Failed to update member description: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Assign and remove additional person-to-org relationship types in parallel mode
+     * (member_management.forms.add_member.relationship_management === 'additional').
+     *
+     * Deltas are computed from the posted baseline against the desired set, then
+     * re-verified against the member's live active connections, so a stale modal
+     * cannot end a type that was added after it loaded. The configured default
+     * types and any protected relationship types are never ended. Creates run
+     * before ends so a mid-save failure leaves extra relationships, not missing ones.
+     *
+     * @param string   $personUuid   The person UUID.
+     * @param string   $orgUuid      The organization UUID.
+     * @param string[] $baselineTypes Slugs the modal loaded as active (advisory).
+     * @param string[] $desiredTypes  Slugs the manager wants active after the save.
+     * @return array{created: string[], ended: string[], skipped: array<string,string>, errors: array<string,string>}|\WP_Error
+     */
+    public function updateMemberRelationships($personUuid, $orgUuid, array $baselineTypes, array $desiredTypes)
+    {
+        if (!function_exists('wicket_api_client')) {
+            return new \WP_Error('api_unavailable', 'Wicket API client is not available.');
+        }
+
+        if (empty($personUuid) || empty($orgUuid)) {
+            return new \WP_Error('invalid_params', 'Person UUID and organization UUID are required.');
+        }
+
+        $config = $this->configService->getFullConfig();
+
+        if (($config['access']['permissions']['relationship_grants']['enabled'] ?? false)) {
+            return new \WP_Error('grants_unsupported', 'Additional relationship management is not available while relationship grants are enabled.');
+        }
+
+        $add_member_config = $config['member_management']['forms']['add_member'] ?? [];
+        if (($add_member_config['relationship_management'] ?? '') !== 'additional') {
+            return new \WP_Error('mode_disabled', 'Additional relationship management is not enabled for this organization.');
+        }
+
+        $custom_types = $config['relationships']['labels']['custom'] ?? [];
+        if (!is_array($custom_types) || $custom_types === []) {
+            // Fail closed: with no manageable set configured there is nothing this mode may touch.
+            return new \WP_Error('no_manageable_types', 'No manageable relationship types are configured.');
+        }
+
+        $manageable = [];
+        foreach (array_keys($custom_types) as $slug) {
+            $manageable[RelationshipHelper::normalize_relationship_type((string) $slug)] = (string) $slug;
+        }
+
+        $default_types = [];
+        foreach (['defaults', 'addition'] as $cfg_key) {
+            $raw = (string) ($config['relationships'][$cfg_key]['type'] ?? '');
+            if ($raw !== '') {
+                $default_types[] = RelationshipHelper::normalize_relationship_type($raw);
+            }
+        }
+        $protected = [];
+        foreach ((array) ($config['relationships']['protected_relationship_types'] ?? []) as $raw) {
+            $protected[] = RelationshipHelper::normalize_relationship_type((string) $raw);
+        }
+        $never_end = array_unique(array_filter(array_merge($default_types, $protected)));
+
+        $sanitize_list = static function (array $types): array {
+            return array_values(array_unique(array_filter(array_map(
+                static fn ($type) => RelationshipHelper::normalize_relationship_type(sanitize_key((string) $type)),
+                $types
+            ), static fn ($slug) => $slug !== '')));
+        };
+
+        $baseline = array_intersect($sanitize_list($baselineTypes), array_keys($manageable));
+        $desired = $sanitize_list($desiredTypes);
+        $unknown = array_diff($desired, array_keys($manageable));
+        if (!empty($unknown)) {
+            return new \WP_Error('invalid_relationship_type', 'Unknown relationship type: ' . implode(', ', $unknown));
+        }
+
+        $connections = $this->connectionService()->getActivePersonOrganizationConnections($personUuid, $orgUuid);
+        if (is_wp_error($connections)) {
+            return $connections;
+        }
+
+        $existing = [];
+        foreach ($connections as $connection) {
+            $raw = (string) ($connection['attributes']['type'] ?? '');
+            $normalized = RelationshipHelper::normalize_relationship_type($raw);
+            if ($normalized !== '') {
+                $existing[$normalized][] = $connection;
+            }
+        }
+
+        $to_add = array_values(array_diff($desired, $baseline));
+        $to_remove = array_values(array_diff(array_intersect($baseline, array_keys($manageable)), $desired, $never_end));
+
+        $result = ['created' => [], 'ended' => [], 'skipped' => [], 'errors' => []];
+
+        foreach ($to_add as $slug) {
+            if (!empty($existing[$slug])) {
+                $result['skipped'][$slug] = 'already_active';
+                continue;
+            }
+
+            $payload = $this->connectionService()->buildConnectionPayload($personUuid, $orgUuid, 'person_to_organization', $manageable[$slug], null);
+            if (is_wp_error($payload)) {
+                $result['errors'][$slug] = $payload->get_error_message();
+                continue;
+            }
+
+            $created = $this->connectionService()->createConnection($payload);
+            if (is_wp_error($created)) {
+                $result['errors'][$slug] = $created->get_error_message();
+                continue;
+            }
+
+            $result['created'][] = $slug;
+        }
+
+        foreach ($to_remove as $slug) {
+            if (empty($existing[$slug])) {
+                $result['skipped'][$slug] = 'already_absent';
+                continue;
+            }
+
+            $ended = $this->connectionService()->endActivePersonOrganizationConnections($personUuid, $orgUuid, [], null, [$slug]);
+            if (is_wp_error($ended)) {
+                $result['errors'][$slug] = $ended->get_error_message();
+                continue;
+            }
+
+            if ((int) ($ended['count'] ?? 0) === 0) {
+                $result['errors'][$slug] = sprintf('No active %s connection was ended.', $slug);
+                continue;
+            }
+
+            $result['ended'][] = $slug;
+        }
+
+        return $result;
     }
 
     /**
