@@ -8,6 +8,8 @@ use WicketAcc\Admin\RequiredPagesNotice;
 use WicketAcc\Admin\Safeguards;
 use WicketAcc\Admin\Tweaks;
 use WicketAcc\Mdp\Init as Mdp;
+use WicketAcc\RosterConfigs\ConfigService;
+use WicketAcc\RosterConfigs\Migrator;
 use WicketAcc\Services\Notification;
 use WicketORM\OrgMan;
 
@@ -92,6 +94,12 @@ add_action('plugins_loaded', [WicketAcc::get_instance(), 'plugin_setup']);
 if (function_exists('register_activation_hook')) {
     register_activation_hook(__FILE__, static function (): void {
         flush_rewrite_rules();
+
+        // Roster config tables (WWID-3388). Upgrades without deactivation
+        // migrate through Migrator's admin_init version gate instead.
+        if (class_exists(Migrator::class)) {
+            (new Migrator())->run();
+        }
     });
     register_deactivation_hook(__FILE__, static function (): void {
         flush_rewrite_rules();
@@ -129,6 +137,7 @@ if (function_exists('register_activation_hook')) {
  * @method WooCommerce WooCommerce() Get WooCommerce integration service
  * @method JobManager JobManager() Get WP Job Manager integration service (if active)
  * @method Helpers Helpers() Get helpers service
+ * @method \WicketAcc\RosterConfigs\ConfigService RosterConfigs() Get roster configuration service
  */
 class WicketAcc
 {
@@ -425,6 +434,7 @@ class WicketAcc
             'Language' => new Language(),
             'Notification' => new Notification(),
             'Settings' => new Settings(),
+            'RosterConfigs' => new ConfigService(),
         ];
 
         // Instantiate classes for their hooks
@@ -435,10 +445,12 @@ class WicketAcc
         new Registers();
         new Assets();
         new ProfileImageMdpFieldSettings();
+        new Migrator();
 
         if (is_admin() || (defined("\WP_CLI") && \WP_CLI)) {
             new HFMigration(); // Migrate CF -> HF options before any HF read
             new AdminSettings();
+            new RosterConfigs\AdminMenu(); // Roster Management menu (WWID-3388)
             new Tweaks();
             new Safeguards(); // Initialize the safeguard class for admin tasks and CLI
             new RequiredPagesNotice(); // Warn when org-roster account pages are missing (WWID-1919)
