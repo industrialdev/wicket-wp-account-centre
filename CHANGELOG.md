@@ -2,6 +2,30 @@
 
 <!-- new releases inserted below this line -->
 
+## [1.14.7] - 2026-12-18
+
+### Fixed
+- **orgman:** keep default relationship on member add (WWID-3416) (#80)
+
+
+## [1.14.6] - 2026-12-18
+
+### Fixed
+- **orgman:** refresh org summary seat count after member changes (WWID-3420) (#84)
+
+
+## [1.14.5] - 2026-12-17
+
+### Fixed
+- **orgman:** require edit capability on update-permissions (WWID-3417) (#81)
+
+
+## [1.14.4] - 2026-12-17
+
+### Fixed
+- **orgman:** scope css preflight to orgman container (WWID-3418) (#83)
+
+
 ## [1.14.3] - 2026-12-16
 
 ### Fixed

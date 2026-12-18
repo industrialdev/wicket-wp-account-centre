@@ -242,6 +242,13 @@ if ('POST' === strtoupper($request_method)) {
             ]);
         }
 
+        foreach (WicketORM\Helpers\MemberListRefresh::buildSeatsRefreshTriggerPatch($org_uuid) as $patch) {
+            $generator->patchElements((string) $patch['elements'], [
+                'selector' => (string) $patch['selector'],
+                'mode' => $patch['mode'] ?? ElementPatchMode::Outer,
+            ]);
+        }
+
         return;
 
     } catch (Throwable $e) {

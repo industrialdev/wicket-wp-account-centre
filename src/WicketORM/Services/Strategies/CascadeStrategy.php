@@ -695,7 +695,12 @@ class CascadeStrategy implements RosterManagementStrategy
     {
         // defaults.type drives the MDP cascade, so it stays the always-present
         // connection; a posted type is an ADDITIONAL relationship, not a replacement.
-        $default_relationship_type = sanitize_key((string) \WicketORM\Helpers\RelationshipHelper::get_default_relationship_type());
+        // When the key is missing and a type was posted, no default is fabricated:
+        // the parallel set carries the posted type alone. The employee_staff
+        // fallback below stays only for the nothing-posted case, matching the
+        // pre-PR single-connection behavior for legacy tenant configs.
+        $config_default = $config['relationships']['defaults']['type'] ?? '';
+        $default_relationship_type = $config_default !== '' ? sanitize_key((string) $config_default) : '';
         $relationship_type = $context['relationship_type'] ?? $member_data['relationship_type'] ?? '';
         $relationship_type = is_string($relationship_type) ? sanitize_key($relationship_type) : '';
         $relationship_description = $context['relationship_description'] ?? $member_data['relationship_description'] ?? '';
@@ -703,6 +708,9 @@ class CascadeStrategy implements RosterManagementStrategy
         $custom_types = $config['relationships']['labels']['custom'] ?? [];
         if ($relationship_type && !empty($custom_types) && !array_key_exists($relationship_type, $custom_types)) {
             $relationship_type = '';
+        }
+        if (empty($relationship_type)) {
+            $relationship_type = sanitize_key((string) \WicketORM\Helpers\RelationshipHelper::get_default_relationship_type());
         }
 
         return [$default_relationship_type, $relationship_type, $relationship_description];
