@@ -18,6 +18,7 @@ For the package map (block engineering docs, hooks, access control, product manu
 - `npx gulp build`: compile/minify plugin CSS/JS assets.
 - `composer lint` / `composer format`: style check / fix (php-cs-fixer).
 - `composer test` / `composer test:unit` / `composer test:coverage`: Pest suites and HTML coverage.
+- `composer i18n:acf`: after changing `includes/acf-json`, regenerate `languages/acf-strings.php` so ACF field strings reach the `.pot`. Commit both.
 - `composer check`: lint + test — run before pushing.
 - `composer production`: production install (`--no-dev`, optimized autoloader) before release tags.
 

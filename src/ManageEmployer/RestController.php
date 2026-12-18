@@ -173,7 +173,11 @@ final class RestController
         if (mb_strlen($term) < self::SEARCH_MIN_CHARS) {
             return $this->error(new WP_Error(
                 'me_search_term_short',
-                sprintf('The search term needs at least %d characters.', self::SEARCH_MIN_CHARS),
+                sprintf(
+                    /* translators: %d: minimum number of characters. */
+                    __('The search term needs at least %d characters.', 'wicket-acc'),
+                    self::SEARCH_MIN_CHARS
+                ),
                 ['status' => 400]
             ));
         }
@@ -214,14 +218,14 @@ final class RestController
         // Story 3.5 keys read-only on the relationship filter; the membership filter
         // only narrows rows and never locks the block.
         if ($guard['relationship_status_filter'] === Settings::MODE_INACTIVE) {
-            return $this->error(new WP_Error('me_read_only', 'This block is in read-only mode.', ['status' => 403]));
+            return $this->error(new WP_Error('me_read_only', __('This block is in read-only mode.', 'wicket-acc'), ['status' => 403]));
         }
 
         $personUuid = $this->personUuid();
         $orgUuid = sanitize_text_field((string) $request->get_param('org_uuid'));
 
         if (!wp_is_uuid($orgUuid)) {
-            return $this->error(new WP_Error('me_org_invalid', 'That organization id is malformed.', ['status' => 400]));
+            return $this->error(new WP_Error('me_org_invalid', __('That organization id is malformed.', 'wicket-acc'), ['status' => 400]));
         }
 
         // The limiter burns the member's mutation budget, so it runs only after
@@ -266,11 +270,11 @@ final class RestController
         }
 
         if (!empty($guard['hide_end_button'])) {
-            return $this->error(new WP_Error('me_end_disabled', 'Ending is disabled for this block.', ['status' => 403]));
+            return $this->error(new WP_Error('me_end_disabled', __('Ending is disabled for this block.', 'wicket-acc'), ['status' => 403]));
         }
 
         if ($guard['relationship_status_filter'] === Settings::MODE_INACTIVE) {
-            return $this->error(new WP_Error('me_read_only', 'This block is in read-only mode.', ['status' => 403]));
+            return $this->error(new WP_Error('me_read_only', __('This block is in read-only mode.', 'wicket-acc'), ['status' => 403]));
         }
 
         $personUuid = $this->personUuid();
@@ -278,7 +282,7 @@ final class RestController
         $connectionUuid = sanitize_text_field((string) $request->get_param('uuid'));
 
         if (!wp_is_uuid($connectionUuid) || !wp_is_uuid($orgUuid)) {
-            return $this->error(new WP_Error('me_connection_invalid', 'That connection id is malformed.', ['status' => 400]));
+            return $this->error(new WP_Error('me_connection_invalid', __('That connection id is malformed.', 'wicket-acc'), ['status' => 400]));
         }
 
         // Story 3.3: the confirm dialog carries an end date. The value is
@@ -293,14 +297,14 @@ final class RestController
             $dateValid = $date instanceof \DateTime && $date->format('Y-m-d') === $endDate;
 
             if (!$dateValid) {
-                return $this->error(new WP_Error('me_end_date_invalid', 'The end date must be a valid date in YYYY-MM-DD format.', ['status' => 400]));
+                return $this->error(new WP_Error('me_end_date_invalid', __('The end date must be a valid date in YYYY-MM-DD format.', 'wicket-acc'), ['status' => 400]));
             }
 
             $todayYmd = (new \DateTime('now', wicket_time_get_mdp_timezone()))->format('Y-m-d');
             $endDateYmd = $date->format('Y-m-d');
 
             if ($endDateYmd > $todayYmd) {
-                return $this->error(new WP_Error('me_end_date_future', 'The end date cannot be later than today.', ['status' => 400]));
+                return $this->error(new WP_Error('me_end_date_future', __('The end date cannot be later than today.', 'wicket-acc'), ['status' => 400]));
             }
         }
 
@@ -321,7 +325,7 @@ final class RestController
         if (!$this->service()->ownsActiveConnection($connections, $personUuid, $connectionUuid, $orgUuid)) {
             return $this->error(new WP_Error(
                 'me_connection_not_owned',
-                'That connection does not belong to your account.',
+                __('That connection does not belong to your account.', 'wicket-acc'),
                 ['status' => 403]
             ));
         }
@@ -337,7 +341,7 @@ final class RestController
             }
 
             if ($startDateYmd !== '' && $endDateYmd < $startDateYmd) {
-                return $this->error(new WP_Error('me_end_date_before_start', 'The end date cannot be earlier than the relationship start.', ['status' => 400]));
+                return $this->error(new WP_Error('me_end_date_before_start', __('The end date cannot be earlier than the relationship start.', 'wicket-acc'), ['status' => 400]));
             }
 
             $endsAt = $endDateYmd === $todayYmd
@@ -354,7 +358,7 @@ final class RestController
         if ($result['ended'] === [] && $result['errors'] === []) {
             // Ownership precheck saw an active card, so an empty end is a
             // lost race (another tab ended it first).
-            return $this->error(new WP_Error('me_connection_not_active', 'That employer is no longer active.', ['status' => 409]));
+            return $this->error(new WP_Error('me_connection_not_active', __('That employer is no longer active.', 'wicket-acc'), ['status' => 409]));
         }
 
         return $this->response($result, $result['errors'] === [] ? 200 : 207);
@@ -372,11 +376,11 @@ final class RestController
         }
 
         if (!empty($guard['disable_create'])) {
-            return $this->error(new WP_Error('me_create_disabled', 'Creating organizations is disabled.', ['status' => 403]));
+            return $this->error(new WP_Error('me_create_disabled', __('Creating organizations is disabled.', 'wicket-acc'), ['status' => 403]));
         }
 
         if ($guard['relationship_status_filter'] === Settings::MODE_INACTIVE) {
-            return $this->error(new WP_Error('me_read_only', 'This block is in read-only mode.', ['status' => 403]));
+            return $this->error(new WP_Error('me_read_only', __('This block is in read-only mode.', 'wicket-acc'), ['status' => 403]));
         }
 
         $limited = $this->rateLimit('create_org', self::RATE_CREATE_ORG);
@@ -429,18 +433,18 @@ final class RestController
         }
 
         if (empty($guard['enable_primary'])) {
-            return $this->error(new WP_Error('me_primary_disabled', 'Primary organization is disabled for this block.', ['status' => 403]));
+            return $this->error(new WP_Error('me_primary_disabled', __('Primary organization is disabled for this block.', 'wicket-acc'), ['status' => 403]));
         }
 
         if ($guard['relationship_status_filter'] === Settings::MODE_INACTIVE) {
-            return $this->error(new WP_Error('me_read_only', 'This block is in read-only mode.', ['status' => 403]));
+            return $this->error(new WP_Error('me_read_only', __('This block is in read-only mode.', 'wicket-acc'), ['status' => 403]));
         }
 
         $personUuid = $this->personUuid();
         $orgUuid = sanitize_text_field((string) $request->get_param('org_uuid'));
 
         if (!wp_is_uuid($orgUuid)) {
-            return $this->error(new WP_Error('me_org_invalid', 'That organization id is malformed.', ['status' => 400]));
+            return $this->error(new WP_Error('me_org_invalid', __('That organization id is malformed.', 'wicket-acc'), ['status' => 400]));
         }
 
         $limited = $this->rateLimit('mutate', self::RATE_MUTATE);
@@ -458,7 +462,7 @@ final class RestController
         if (!$this->service()->listHasOrg($connections, $orgUuid)) {
             return $this->error(new WP_Error(
                 'me_org_not_connected',
-                'The primary organization must be one of your own employers.',
+                __('The primary organization must be one of your own employers.', 'wicket-acc'),
                 ['status' => 403]
             ));
         }
@@ -536,13 +540,13 @@ final class RestController
         $decoded = json_decode($raw, true);
 
         if (!is_array($decoded)) {
-            return new WP_Error('me_settings_invalid', 'The settings payload is malformed.', ['status' => 400]);
+            return new WP_Error('me_settings_invalid', __('The settings payload is malformed.', 'wicket-acc'), ['status' => 400]);
         }
 
         $resolved = Settings::resolve($decoded);
 
         if (!Settings::verify($token, $resolved)) {
-            return new WP_Error('me_settings_unsigned', 'The settings token failed verification.', ['status' => 400]);
+            return new WP_Error('me_settings_unsigned', __('The settings token failed verification.', 'wicket-acc'), ['status' => 400]);
         }
 
         return $resolved;
@@ -559,7 +563,7 @@ final class RestController
     private function verifyOrgAllowed(string $orgUuid, array $settings): bool|WP_Error
     {
         if ($orgUuid === '') {
-            return new WP_Error('me_org_required', 'An organization uuid is required.', ['status' => 400]);
+            return new WP_Error('me_org_required', __('An organization uuid is required.', 'wicket-acc'), ['status' => 400]);
         }
 
         $type = $this->service()->fetchOrgType($orgUuid);
@@ -574,7 +578,7 @@ final class RestController
         $allowed = array_values(array_filter(array_map('strval', (array) $settings['org_types'])));
 
         if ($allowed !== [] && !in_array($type, $allowed, true)) {
-            return new WP_Error('me_org_not_allowed', 'That organization is not on the allowed list.', ['status' => 403]);
+            return new WP_Error('me_org_not_allowed', __('That organization is not on the allowed list.', 'wicket-acc'), ['status' => 403]);
         }
 
         return true;
@@ -595,7 +599,7 @@ final class RestController
         }
 
         if (count($activeUuids) >= self::MAX_ACTIVE_CONNECTIONS) {
-            return new WP_Error('me_connection_cap', 'The maximum number of employers is already reached.', ['status' => 403]);
+            return new WP_Error('me_connection_cap', __('The maximum number of employers is already reached.', 'wicket-acc'), ['status' => 403]);
         }
 
         return true;
@@ -627,7 +631,7 @@ final class RestController
             if ($count >= $max) {
                 return new WP_Error(
                     'me_rate_limited',
-                    'Too many requests. Wait a moment and try again.',
+                    __('Too many requests. Wait a moment and try again.', 'wicket-acc'),
                     ['status' => 429]
                 );
             }

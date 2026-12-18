@@ -41,16 +41,19 @@ WicketAcc\ManageEmployer\Frontend::boot();
 // Titles per story 2.1: My {Singular}(s) / My Current {Singular}(s) /
 // My Past {Singular}(s).
 $me_title = match ($me_mode) {
-    'active' => sprintf(__('My Current %s(s)', 'wicket-acc'), $singular),
-    'inactive' => sprintf(__('My Past %s(s)', 'wicket-acc'), $singular),
-    default => sprintf(__('My %s(s)', 'wicket-acc'), $singular),
+    /* translators: %s: singular organization label. */
+    'active' => sprintf(_x('My Current %s(s)', 'label', 'wicket-acc'), $singular),
+    /* translators: %s: singular organization label. */
+    'inactive' => sprintf(_x('My Past %s(s)', 'label', 'wicket-acc'), $singular),
+    /* translators: %s: singular organization label. */
+    default => sprintf(_x('My %s(s)', 'label', 'wicket-acc'), $singular),
 };
 
-$me_add_label = __('Add employer', 'wicket-acc');
-$me_end_label = __('End', 'wicket-acc');
+$me_add_label = _x('Add employer', 'button label', 'wicket-acc');
+$me_end_label = _x('End', 'button label', 'wicket-acc');
 $me_create_heading = sprintf(
     /* translators: %s: singular organization label. */
-    __("Can't find your %s?", 'wicket-acc'),
+    _x("Can't find your %s?", 'message', 'wicket-acc'),
     $singular
 );
 
@@ -85,45 +88,53 @@ $me_config = [
     'removal_alert_enabled' => !empty($me_settings['removal_alert_enabled']),
     'disable_create' => !empty($me_settings['disable_create']),
     'labels' => [
-        'prev' => __('Previous', 'wicket-acc'),
-        'next' => __('Next', 'wicket-acc'),
-        'page_of' => __('Page %1$s of %2$s', 'wicket-acc'),
-        'primary' => __('Primary', 'wicket-acc'),
-        'present' => __('Present', 'wicket-acc'),
-        'dismiss' => __('Dismiss', 'wicket-acc'),
+        'prev' => _x('Previous', 'button label', 'wicket-acc'),
+        'next' => _x('Next', 'button label', 'wicket-acc'),
+        /* translators: 1: current page number, 2: total number of pages. */
+        'page_of' => _x('Page %1$s of %2$s', 'count label', 'wicket-acc'),
+        'primary' => _x('Primary', 'label', 'wicket-acc'),
+        'present' => _x('Present', 'label', 'wicket-acc'),
+        'dismiss' => _x('Dismiss', 'button label', 'wicket-acc'),
         'add' => $me_add_label,
-        'adding' => __('Adding…', 'wicket-acc'),
-        'added' => __('Employer added.', 'wicket-acc'),
-        'already' => __('Already connected.', 'wicket-acc'),
-        'added_with_errors' => __('Added with errors: %s', 'wicket-acc'),
+        'adding' => _x('Adding…', 'message', 'wicket-acc'),
+        'added' => _x('Employer added.', 'message', 'wicket-acc'),
+        'already' => _x('Already connected.', 'message', 'wicket-acc'),
+        /* translators: %s: error details. */
+        'added_with_errors' => _x('Added with errors: %s', 'message', 'wicket-acc'),
         'end' => $me_end_label,
-        'ending' => __('Ending…', 'wicket-acc'),
+        'ending' => _x('Ending…', 'message', 'wicket-acc'),
+        /* translators: %1$s: organization name. */
         'ended' => __('%1$s has been removed from your current employers.', 'wicket-acc'),
-        'confirm_cancel' => __('Cancel', 'wicket-acc'),
-        'end_date_label' => __('End date', 'wicket-acc'),
-        'set_primary' => __('Set as Primary', 'wicket-acc'),
-        'setting_primary' => __('Updating…', 'wicket-acc'),
+        'confirm_cancel' => _x('Cancel', 'button label', 'wicket-acc'),
+        'end_date_label' => _x('End date', 'label', 'wicket-acc'),
+        'set_primary' => _x('Set as Primary', 'button label', 'wicket-acc'),
+        'setting_primary' => _x('Updating…', 'message', 'wicket-acc'),
+        /* translators: %1$s: organization name. */
         'primary_set' => __('%1$s is now your primary employer.', 'wicket-acc'),
         'primary_set_note' => __('This updates your primary organization in MDP.', 'wicket-acc'),
-        'rejoin' => __('Rejoin', 'wicket-acc'),
-        'rejoining' => __('Rejoining…', 'wicket-acc'),
+        'rejoin' => _x('Rejoin', 'button label', 'wicket-acc'),
+        'rejoining' => _x('Rejoining…', 'message', 'wicket-acc'),
+        /* translators: %1$s: organization name. */
         'rejoined' => __('%1$s was added back to your current employers.', 'wicket-acc'),
         'create_heading' => $me_create_heading,
-        'create_name_label' => __('Organization name', 'wicket-acc'),
-        'create_type_label' => __('Organization type', 'wicket-acc'),
-        'create_submit' => __('Create', 'wicket-acc'),
-        'creating' => __('Creating…', 'wicket-acc'),
+        'create_name_label' => _x('Organization name', 'label', 'wicket-acc'),
+        'create_type_label' => _x('Organization type', 'label', 'wicket-acc'),
+        'create_submit' => _x('Create', 'button label', 'wicket-acc'),
+        'creating' => _x('Creating…', 'message', 'wicket-acc'),
+        /* translators: %1$s: organization name. */
         'created' => __('%1$s has been created and added to your current employers.', 'wicket-acc'),
+        /* translators: %1$s: organization name. */
         'duplicate_org' => __('An organization named %1$s already exists, so you were connected to that one.', 'wicket-acc'),
         'name_and_type_required' => __('Please enter both an organization name and type.', 'wicket-acc'),
         'stale_update' => __('Saved. The list below is still updating.', 'wicket-acc'),
-        'no_results' => __('No organizations found.', 'wicket-acc'),
-        'results_found' => __('%1$s results found.', 'wicket-acc'),
-        'search_failed' => __('Search failed.', 'wicket-acc'),
+        'no_results' => _x('No organizations found.', 'message', 'wicket-acc'),
+        /* translators: %1$s: number of results. */
+        'results_found' => _x('%1$s results found.', 'count label', 'wicket-acc'),
+        'search_failed' => _x('Search failed.', 'message', 'wicket-acc'),
         'load_failed' => __('Your employers could not be loaded.', 'wicket-acc'),
         'session_expired' => __('Session expired. Reload the page.', 'wicket-acc'),
-        'request_failed' => __('Request failed.', 'wicket-acc'),
-        'unknown_employer' => __('Unknown employer', 'wicket-acc'),
+        'request_failed' => _x('Request failed.', 'message', 'wicket-acc'),
+        'unknown_employer' => _x('Unknown employer', 'value placeholder', 'wicket-acc'),
         'empty_current' => sprintf(
             /* translators: 1: plural organization label, 2: add button label. */
             __('You have no current %1$s. Use the "%2$s" button above to search for your organization, or create a new record if it doesn\'t exist yet.', 'wicket-acc'),
@@ -164,7 +175,7 @@ $me_config = [
 	    ?>
 		</div>
 		<div class="wicket-acc-manage-employer__empty">
-			<p><?php echo esc_html__('No employers found.', 'wicket-acc'); ?></p>
+			<p><?php echo esc_html_x('No employers found.', 'message', 'wicket-acc'); ?></p>
 		</div>
 	<?php else : ?>
 
@@ -172,17 +183,17 @@ $me_config = [
 
 		<div class="wicket-acc-me__feedback" data-me-feedback role="status" aria-live="polite" hidden>
 			<span class="wicket-acc-me__feedback-text"></span>
-			<button type="button" class="wicket-acc-me__feedback-dismiss" aria-label="<?php esc_attr_e('Dismiss', 'wicket-acc'); ?>">&times;</button>
+			<button type="button" class="wicket-acc-me__feedback-dismiss" aria-label="<?php echo esc_attr_x('Dismiss', 'accessibility label', 'wicket-acc'); ?>">&times;</button>
 		</div>
 
 		<?php if ($me_mode === 'all') : ?>
 		<div class="wicket-acc-me__tabs">
 			<button type="button" class="wicket-acc-me__tab is-active" data-me-tab="current" aria-pressed="true">
-				<?php printf(esc_html__('Current %s', 'wicket-acc'), esc_html($plural)); ?>
+				<?php printf(/* translators: %s: plural organization label. */ esc_html_x('Current %s', 'label', 'wicket-acc'), esc_html($plural)); ?>
 				<span class="wicket-acc-me__tab-count" data-me-count="current"></span>
 			</button>
 			<button type="button" class="wicket-acc-me__tab" data-me-tab="past" aria-pressed="false">
-				<?php printf(esc_html__('Past %s', 'wicket-acc'), esc_html($plural)); ?>
+				<?php printf(/* translators: %s: plural organization label. */ esc_html_x('Past %s', 'label', 'wicket-acc'), esc_html($plural)); ?>
 				<span class="wicket-acc-me__tab-count" data-me-count="past"></span>
 			</button>
 		</div>
@@ -195,9 +206,9 @@ $me_config = [
 		</ul>
 
 		<nav class="wicket-acc-me__pagination" data-me-pagination hidden>
-			<?php get_component('button', ['variant' => 'secondary', 'label' => esc_html__('Previous', 'wicket-acc'), 'classes' => ['wicket-acc-me__page-btn'], 'atts' => ['data-me-page-prev' => true]]); ?>
+			<?php get_component('button', ['variant' => 'secondary', 'label' => esc_html_x('Previous', 'button label', 'wicket-acc'), 'classes' => ['wicket-acc-me__page-btn'], 'atts' => ['data-me-page-prev' => true]]); ?>
 			<p class="wicket-acc-me__page-status" data-me-page-status aria-live="polite"></p>
-			<?php get_component('button', ['variant' => 'secondary', 'label' => esc_html__('Next', 'wicket-acc'), 'classes' => ['wicket-acc-me__page-btn'], 'atts' => ['data-me-page-next' => true]]); ?>
+			<?php get_component('button', ['variant' => 'secondary', 'label' => esc_html_x('Next', 'button label', 'wicket-acc'), 'classes' => ['wicket-acc-me__page-btn'], 'atts' => ['data-me-page-next' => true]]); ?>
 		</nav>
 
 		<?php if ($me_mode !== 'inactive') : ?>
@@ -210,7 +221,7 @@ $me_config = [
 
 		<?php ob_start(); ?>
 		<div class="wicket-acc-me__combobox">
-			<label for="<?php echo esc_attr($me_id); ?>-search"><?php esc_html_e('Find an organization', 'wicket-acc'); ?></label>
+			<label for="<?php echo esc_attr($me_id); ?>-search"><?php echo esc_html_x('Find an organization', 'label', 'wicket-acc'); ?></label>
 			<input
 				type="text"
 				id="<?php echo esc_attr($me_id); ?>-search"
@@ -228,7 +239,7 @@ $me_config = [
 				id="<?php echo esc_attr($me_id); ?>-results"
 				class="wicket-acc-me__options"
 				role="listbox"
-				aria-label="<?php esc_attr_e('Search results', 'wicket-acc'); ?>"
+				aria-label="<?php echo esc_attr_x('Search results', 'accessibility label', 'wicket-acc'); ?>"
 			></ul>
 			<p class="wicket-acc-me__results-status" data-me-results-status role="status" aria-live="polite"></p>
 			<input
@@ -251,7 +262,7 @@ $me_config = [
 		<?php if (empty($me_settings['disable_create'])) : ?>
 		<div class="wicket-acc-me__create" data-me-create>
 			<p class="wicket-acc-me__create-heading"><?php echo esc_html($me_create_heading); ?></p>
-			<label for="<?php echo esc_attr($me_id); ?>-create-name"><?php esc_html_e('Organization name', 'wicket-acc'); ?></label>
+			<label for="<?php echo esc_attr($me_id); ?>-create-name"><?php echo esc_html_x('Organization name', 'label', 'wicket-acc'); ?></label>
 			<input
 				type="text"
 				id="<?php echo esc_attr($me_id); ?>-create-name"
@@ -261,9 +272,9 @@ $me_config = [
 				maxlength="200"
 			>
 			<?php if (count($me_create_types) !== 1) : ?>
-			<label for="<?php echo esc_attr($me_id); ?>-create-type"><?php esc_html_e('Organization type', 'wicket-acc'); ?></label>
+			<label for="<?php echo esc_attr($me_id); ?>-create-type"><?php echo esc_html_x('Organization type', 'label', 'wicket-acc'); ?></label>
 			<select id="<?php echo esc_attr($me_id); ?>-create-type" class="wicket-acc-me__create-type" aria-describedby="<?php echo esc_attr($me_id); ?>-create-error">
-				<option value=""><?php esc_html_e('Select a type', 'wicket-acc'); ?></option>
+				<option value=""><?php echo esc_html_x('Select a type', 'field placeholder', 'wicket-acc'); ?></option>
 				<?php foreach ($me_create_types as $me_create_type) : ?>
 				<option value="<?php echo esc_attr((string) $me_create_type); ?>"><?php echo esc_html(ucwords(str_replace(['_', '-'], ' ', (string) $me_create_type))); ?></option>
 				<?php endforeach; ?>
@@ -272,7 +283,7 @@ $me_config = [
 			<p class="wicket-acc-me__create-error" data-me-create-error id="<?php echo esc_attr($me_id); ?>-create-error" hidden></p>
 			<?php get_component('button', [
 		        'variant' => 'primary',
-		        'label' => esc_html__('Create', 'wicket-acc'),
+		        'label' => esc_html_x('Create', 'button label', 'wicket-acc'),
 		        'classes' => ['wicket-acc-me__create-submit'],
 		        'atts' => ['id' => esc_attr($me_id) . '-create-submit'],
 		    ]); ?>
@@ -283,10 +294,10 @@ $me_config = [
 
 		    get_component('modal', [
 		        'id' => $me_id . '-dialog',
-		        'title' => __('Add an employer', 'wicket-acc'),
+		        'title' => _x('Add an employer', 'label', 'wicket-acc'),
 		        'body' => $me_modal_body,
 		        'width' => 'md',
-		        'close_label' => __('Close', 'wicket-acc'),
+		        'close_label' => _x('Close', 'button label', 'wicket-acc'),
 		        'classes' => ['wicket-acc-me-dialog'],
 		        'atts' => ['aria-modal' => 'true'],
 		    ]);
@@ -299,7 +310,7 @@ $me_config = [
 		        ob_start(); ?>
 		<div class="wicket-acc-me__confirm-body">
 			<p><?php echo esc_html((string) $me_settings['removal_alert_description']); ?></p>
-			<label for="<?php echo esc_attr($me_id); ?>-end-date"><?php esc_html_e('End date', 'wicket-acc'); ?></label>
+			<label for="<?php echo esc_attr($me_id); ?>-end-date"><?php echo esc_html_x('End date', 'label', 'wicket-acc'); ?></label>
 			<input
 				type="date"
 				id="<?php echo esc_attr($me_id); ?>-end-date"
@@ -313,7 +324,7 @@ $me_config = [
 		<div class="wicket-acc-me__confirm-footer">
 			<?php get_component('button', [
 		        'variant' => 'secondary',
-		        'label' => esc_html__('Cancel', 'wicket-acc'),
+		        'label' => esc_html_x('Cancel', 'button label', 'wicket-acc'),
 		        'atts' => ['id' => esc_attr($me_id) . '-confirm-cancel'],
 		    ]); ?>
 			<?php get_component('button', [
@@ -332,7 +343,7 @@ $me_config = [
 		            'body' => $me_confirm_body,
 		            'footer' => $me_confirm_footer,
 		            'width' => 'md',
-		            'close_label' => __('Close', 'wicket-acc'),
+		            'close_label' => _x('Close', 'button label', 'wicket-acc'),
 		            'classes' => ['wicket-acc-me-dialog', 'wicket-acc-me-dialog--confirm'],
 		            'atts' => ['aria-modal' => 'true'],
 		        ]);

@@ -161,6 +161,7 @@ class init extends Blocks
         // Check if the file extension is allowed
         if (!in_array(strtolower($file_extension), array_map('strtolower', $this->pp_extensions))) {
             $this->setError('invalid_extension', sprintf(
+                /* translators: %s: comma-separated list of allowed file extensions. */
                 __('Invalid file format. Please upload a file with one of these extensions: %s', 'wicket-acc'),
                 implode(', ', array_map('strtoupper', $this->pp_extensions))
             ));
@@ -178,6 +179,7 @@ class init extends Blocks
         // Check if the file size is too big. pp_max_size is in MB
         if ($_FILES['profile-image']['size'] > $this->pp_max_size * 1024 * 1024) { // Convert MB to bytes
             $this->setError('file_too_large', sprintf(
+                /* translators: %d: maximum allowed file size in megabytes. */
                 __('The uploaded file is too large. Maximum file size allowed is %dMB.', 'wicket-acc'),
                 $this->pp_max_size
             ));
