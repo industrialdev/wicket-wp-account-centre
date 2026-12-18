@@ -34,8 +34,7 @@ class DatastarSSE
         array $signalsToSet = [],
         int $reloadSeconds = 0,
         string $countdownId = 'countdown',
-        array $elementPatches = [],
-        ?callable $trailingEmission = null
+        array $elementPatches = []
     ): void {
         $html = sprintf(
             '<div class="wt_bg-green-100 wt_border wt_border-green-400 wt_text-green-700 wt_px-4 wt_py-3 wt_rounded-sm wt_mb-4"><p><strong>%1$s</strong></p><p>%2$s</p>%3$s</div>',
@@ -79,10 +78,6 @@ class DatastarSSE
                 'selector' => $selector,
                 'mode' => $mode,
             ]);
-        }
-
-        if ($trailingEmission !== null) {
-            $trailingEmission($generator);
         }
 
         if ($reloadSeconds > 0) {

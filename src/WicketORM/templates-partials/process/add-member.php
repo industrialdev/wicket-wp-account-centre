@@ -242,7 +242,12 @@ if ('POST' === strtoupper($request_method)) {
             ]);
         }
 
-        WicketORM\Helpers\MemberListRefresh::emitDelayedSeatsPatch($generator, $org_uuid, (string) $cache_membership_uuid);
+        foreach (WicketORM\Helpers\MemberListRefresh::buildSeatsRefreshTriggerPatch($org_uuid) as $patch) {
+            $generator->patchElements((string) $patch['elements'], [
+                'selector' => (string) $patch['selector'],
+                'mode' => $patch['mode'] ?? ElementPatchMode::Outer,
+            ]);
+        }
 
         return;
 

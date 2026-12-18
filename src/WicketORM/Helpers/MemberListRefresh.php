@@ -78,8 +78,9 @@ class MemberListRefresh
      *
      * Busts the membership-data cache entry before rendering so the read is
      * fresh even when a list patch repopulated it moments earlier; the MDP
-     * membership counter itself settles a beat after a seat write, so pair
-     * this with emitDelayedSeatsPatch() in add/remove flows.
+     * membership counter itself settles a beat after a seat write, so add/remove
+     * flows fetch this through process/organization-details-seats on a client
+     * delay instead of re-rendering inline.
      *
      * @param string $orgUuid        Organization UUID.
      * @param string $membershipUuid Organization membership UUID.
@@ -127,33 +128,39 @@ class MemberListRefresh
     }
 
     /**
-     * Emit the seats patch after a short delay through an open SSE stream.
-     *
-     * The MDP membership counter trails the seat write by a couple of
-     * seconds, so an immediate patch would carry the pre-action count.
-     * Signals and the member list patch first; the seats line follows.
-     *
-     * @param \starfederation\datastar\ServerSentEventGenerator $generator      Open SSE generator from the calling handler.
-     * @param string                                                $orgUuid        Organization UUID.
-     * @param string                                                $membershipUuid Organization membership UUID.
-     * @return void
+     * Trigger span id armed by the add/remove handlers to fetch the delayed
+     * seats refresh; the fetch endpoint removes it on every response path.
      */
-    public static function emitDelayedSeatsPatch(
-        $generator,
-        string $orgUuid,
-        string $membershipUuid
-    ): void {
+    public const SEATS_REFRESH_TRIGGER_ID = 'orgman-seats-refresh';
+
+    /**
+     * Build a patch that arms the delayed seats refresh fetch.
+     *
+     * The MDP membership counter settles a beat after a seat write, and the
+     * action handler must not hold its worker asleep waiting for it, so the
+     * handler arms this client-side delayed fetch to
+     * process/organization-details-seats instead.
+     *
+     * @param string $orgUuid Organization UUID.
+     * @return array<int, array{elements:string, selector:string, mode:ElementPatchMode}>
+     */
+    public static function buildSeatsRefreshTriggerPatch(string $orgUuid): array
+    {
         if ($orgUuid === '') {
-            return;
+            return [];
         }
 
-        sleep(4);
+        $url = template_url() . 'process/organization-details-seats'
+            . '&org_uuid=' . rawurlencode($orgUuid);
 
-        foreach (self::buildOrgDetailsSeatsPatch($orgUuid, $membershipUuid) as $patch) {
-            $generator->patchElements((string) $patch['elements'], [
-                'selector' => (string) $patch['selector'],
-                'mode' => $patch['mode'] ?? ElementPatchMode::Outer,
-            ]);
-        }
+        return [[
+            'elements' => sprintf(
+                '<span id="%1$s" data-init__delay.4000ms="@get(\'%2$s\')"></span>',
+                esc_attr(self::SEATS_REFRESH_TRIGGER_ID),
+                esc_js($url)
+            ),
+            'selector' => '#organization-details-seats',
+            'mode' => ElementPatchMode::After,
+        ]];
     }
 }
