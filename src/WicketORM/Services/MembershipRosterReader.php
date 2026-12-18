@@ -469,25 +469,7 @@ class MembershipRosterReader
      */
     private function normalizeRelationshipType(string $type): string
     {
-        $normalized = strtolower(trim($type));
-        if ($normalized === '') {
-            return '';
-        }
-
-        $normalized = str_replace(['-', ' '], '_', $normalized);
-        $normalized = (string) preg_replace('/_+/', '_', $normalized);
-        $normalized = sanitize_key($normalized);
-
-        $aliases = [
-            'affiliation' => 'affiliate',
-            'affiliated' => 'affiliate',
-            'affiliation_relationship' => 'affiliate',
-            'companyadmin' => 'company_admin',
-            'companyadministrator' => 'company_admin',
-            'regularmember' => 'regular_member',
-        ];
-
-        return $aliases[$normalized] ?? $normalized;
+        return \WicketORM\Helpers\RelationshipHelper::normalize_relationship_type($type);
     }
 
     /**
