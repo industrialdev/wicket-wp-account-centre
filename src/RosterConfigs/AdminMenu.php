@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace WicketAcc\RosterConfigs;
 
+use HyperFields\HyperFields;
+
 // No direct access
 defined('ABSPATH') || exit;
 
@@ -54,39 +56,32 @@ final class AdminMenu
 
     /**
      * Register the top-level menu with Configurations as the landing page.
+     *
+     * Every Roster Management admin screen builds on the HyperFields
+     * AdminPage shell (shared sticky header, notice relocation, tab nav);
+     * no screen hand-rolls its own chrome.
      */
     public function register(): void
     {
-        add_menu_page(
-            __('Roster Management', 'wicket-acc'),
-            __('Roster Management', 'wicket-acc'),
-            self::CAPABILITY,
-            self::MENU_SLUG,
-            [$this, 'renderConfigsPage'],
-            'dashicons-groups',
-            self::MENU_POSITION,
-        );
-
-        // Re-add under its own slug so the highlighted item reads
-        // "Configurations" instead of the duplicated top-level label.
-        add_submenu_page(
-            self::MENU_SLUG,
-            __('Roster Configurations', 'wicket-acc'),
-            __('Configurations', 'wicket-acc'),
-            self::CAPABILITY,
-            self::MENU_SLUG,
-            [$this, 'renderConfigsPage'],
-        );
+        HyperFields::makeAdminPage(__('Roster Management', 'wicket-acc'), self::MENU_SLUG)
+            ->setMenuTitle(__('Roster Management', 'wicket-acc'))
+            ->setCapability(self::CAPABILITY)
+            ->setParentSlug('menu')
+            ->setIconUrl('dashicons-groups')
+            ->setPosition(self::MENU_POSITION)
+            ->addTab('configurations', __('Configurations', 'wicket-acc'), [$this, 'renderConfigsTab'])
+            ->register();
     }
 
     /**
-     * Configurations landing page.
+     * Configurations tab body. The AdminPage shell owns the wrap, H1, and
+     * tab nav; this renders only the list.
      *
      * Minimal list on purpose: the full list-plus-form screen with the four
      * settings groups is M2 T1. This page only proves the menu, the
      * capability gate, and live config data.
      */
-    public function renderConfigsPage(): void
+    public function renderConfigsTab(): void
     {
         if (!current_user_can(self::CAPABILITY)) {
             wp_die(esc_html__('You do not have permission to access this page.', 'wicket-acc'));
@@ -95,10 +90,7 @@ final class AdminMenu
         $service = new ConfigService();
         $configs = $service->all();
         ?>
-        <div class="wrap">
-            <h1><?php esc_html_e('Roster Configurations', 'wicket-acc'); ?></h1>
-
-            <?php if ($configs === []) : ?>
+        <?php if ($configs === []) : ?>
                 <p><?php esc_html_e('No configurations yet.', 'wicket-acc'); ?></p>
             <?php else : ?>
                 <table class="widefat striped">
@@ -121,12 +113,11 @@ final class AdminMenu
                         <?php endforeach; ?>
                     </tbody>
                 </table>
-            <?php endif; ?>
+        <?php endif; ?>
 
-            <p class="description">
-                <?php esc_html_e('The configuration editor ships with the next release of this screen.', 'wicket-acc'); ?>
-            </p>
-        </div>
+        <p class="description">
+            <?php esc_html_e('The configuration editor ships with the next release of this screen.', 'wicket-acc'); ?>
+        </p>
         <?php
     }
 }
