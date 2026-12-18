@@ -522,36 +522,14 @@ class ConnectionService
             return new WP_Error('invalid_params', 'Person UUID and organization ID are required.');
         }
 
-        if (!function_exists('wicket_api_client')) {
-            return new WP_Error('missing_dependency', 'Wicket API client is unavailable.');
+        // Delegate to the paginated helper so members with >30 active connections
+        // do not return a false negative and trigger duplicate connections.
+        $connections = $this->getActivePersonOrganizationConnections($person_uuid, $org_id);
+        if (is_wp_error($connections)) {
+            return $connections;
         }
 
-        try {
-            $client = wicket_api_client();
-            $response = $client->get("people/{$person_uuid}/connections?page[number]=1&page[size]=30&filter[connection_type_eq]=all&filter[active_true]=true&sort=");
-
-            if (isset($response['data']) && !empty($response['data'])) {
-                foreach ($response['data'] as $connection) {
-                    // Check type, connection type, and the organization ID within the relationships object
-                    if (
-                        $connection['type'] == 'connections'
-                        && isset($connection['attributes']['connection_type'])
-                        && $connection['attributes']['connection_type'] == 'person_to_organization'
-                        && isset($connection['relationships']['organization']['data']['id'])
-                        && $connection['relationships']['organization']['data']['id'] == $org_id
-                    ) {
-                        return true;
-                    }
-                }
-            }
-
-            return false;
-
-        } catch (\Exception $e) {
-            \Wicket()->log()->error('ConnectionService::personHasRelationship() - Exception: ' . $e->getMessage(), ['source' => 'wicket-orgman']);
-
-            return new WP_Error('relationship_check_failed', $e->getMessage());
-        }
+        return !empty($connections);
     }
 
     /**
