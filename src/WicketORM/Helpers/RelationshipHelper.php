@@ -32,6 +32,18 @@ class RelationshipHelper extends Helper
     }
 
     /**
+     * Normalize a relationship slug for comparison against stored connection types,
+     * matching the chain ConnectionService applies when it reads MDP connections.
+     *
+     * @param string $type Raw or sanitized relationship slug
+     * @return string Normalized slug
+     */
+    public static function normalize_relationship_type(string $type): string
+    {
+        return sanitize_key(str_replace(['-', ' '], '_', strtolower(trim($type))));
+    }
+
+    /**
      * Get all available relationship types.
      *
      * @return array Available relationship types
