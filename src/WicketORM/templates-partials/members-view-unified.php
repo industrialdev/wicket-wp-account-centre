@@ -435,11 +435,13 @@ $remove_member_auto_close_enabled = ($mode === 'groups')
                                 <p class="wt_font-bold wt_mb-3"><?php esc_html_e('Additional Relationship Types', 'wicket-acc'); ?></p>
                                 <div class="wt_space-y-2">
                                     <?php foreach ($relationship_types as $type_key => $type_label) : ?>
+                                        <?php // Member slugs from the reader are normalized; a raw config key would never match and the next save would end that relationship. ?>
+                                        <?php $type_slug = OrgHelpers\RelationshipHelper::normalize_relationship_type((string) $type_key); ?>
                                         <div class="wt_flex wt_items-center wt_gap-2">
                                             <label class="wt_flex wt_items-center wt_gap-2 wt_cursor-pointer">
-                                                <input type="checkbox" name="relationship_types[]" value="<?php echo esc_attr($type_key); ?>"
+                                                <input type="checkbox" name="relationship_types[]" value="<?php echo esc_attr($type_slug); ?>"
                                                     class="form-checkbox wt_h-4 wt_w-4 wt_text-bg-interactive wt_rounded wt_focus_ring-bg-interactive"
-                                                    data-attr:checked="($currentMemberRelationshipTypes || []).includes('<?php echo esc_js($type_key); ?>')"
+                                                    data-attr:checked="($currentMemberRelationshipTypes || []).includes('<?php echo esc_js($type_slug); ?>')"
                                                     data-attr:disabled="$editPermissionsLoading || $editPermissionsLoadFailed">
                                                 <span class="wt_text-sm wt_text-content"><?php echo esc_html($type_label); ?></span>
                                             </label>
