@@ -2,6 +2,12 @@
 
 <!-- new releases inserted below this line -->
 
+## [1.14.6] - 2026-12-18
+
+### Fixed
+- **orgman:** refresh org summary seat count after member changes (WWID-3420) (#84)
+
+
 ## [1.14.5] - 2026-12-17
 
 ### Fixed
