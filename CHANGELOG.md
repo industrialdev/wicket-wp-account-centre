@@ -2,6 +2,12 @@
 
 <!-- new releases inserted below this line -->
 
+## [1.14.8] - 2026-12-18
+
+### Added
+- **orgman:** manage additional relationship types in parallel (WWID-3417) (#82)
+
+
 ## [1.14.7] - 2026-12-18
 
 ### Fixed
