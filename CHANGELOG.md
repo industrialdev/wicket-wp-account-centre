@@ -2,6 +2,12 @@
 
 <!-- new releases inserted below this line -->
 
+## [1.14.7] - 2026-12-18
+
+### Fixed
+- **orgman:** keep default relationship on member add (WWID-3416) (#80)
+
+
 ## [1.14.6] - 2026-12-18
 
 ### Fixed
