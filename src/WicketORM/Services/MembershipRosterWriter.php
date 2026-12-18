@@ -673,6 +673,11 @@ class MembershipRosterWriter
                 continue;
             }
 
+            if ((int) ($ended['count'] ?? 0) === 0) {
+                $result['errors'][$slug] = sprintf('No active %s connection was ended.', $slug);
+                continue;
+            }
+
             $result['ended'][] = $slug;
         }
 

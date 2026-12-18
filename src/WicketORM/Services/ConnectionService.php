@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace WicketORM\Services;
 
+use WicketORM\Helpers\RelationshipHelper;
 use WP_Error;
 
 if (!defined('ABSPATH')) {
@@ -51,7 +52,7 @@ class ConnectionService
      */
     public function ensurePersonConnection(string $personUuid, string $orgUuid, array $overrides = [])
     {
-        $relationshipType = $overrides['type'] ?? \WicketORM\Helpers\RelationshipHelper::get_default_relationship_type();
+        $relationshipType = $overrides['type'] ?? RelationshipHelper::get_default_relationship_type();
         unset($overrides['type']);
 
         $atts = array_merge(['connection_type' => 'person_to_organization'], $overrides);
@@ -635,7 +636,7 @@ class ConnectionService
             }
 
             $raw_relationship_type = (string) ($connection['attributes']['type'] ?? '');
-            $normalized_relationship_type = sanitize_key(str_replace(['-', ' '], '_', strtolower(trim($raw_relationship_type))));
+            $normalized_relationship_type = RelationshipHelper::normalize_relationship_type($raw_relationship_type);
 
             // Targeted mode: end only the listed types, skip everything else.
             if (!empty($only_types)) {
@@ -761,7 +762,7 @@ class ConnectionService
             }
 
             $raw_relationship_type = (string) ($connection['attributes']['type'] ?? '');
-            $normalized_relationship_type = sanitize_key(str_replace(['-', ' '], '_', strtolower(trim($raw_relationship_type))));
+            $normalized_relationship_type = RelationshipHelper::normalize_relationship_type($raw_relationship_type);
 
             // Leave protected relationship types intact.
             if (!empty($skip_types)) {
@@ -812,12 +813,10 @@ class ConnectionService
      */
     private function normalizeSkipTypes(array $skip_types): array
     {
-        return array_values(array_unique(array_filter(array_map(static function ($type): string {
-            $normalized = strtolower(trim((string) $type));
-            $normalized = str_replace(['-', ' '], '_', $normalized);
-
-            return sanitize_key($normalized);
-        }, $skip_types))));
+        return array_values(array_unique(array_filter(array_map(
+            static fn ($type): string => RelationshipHelper::normalize_relationship_type((string) $type),
+            $skip_types
+        ))));
     }
 
     /**
