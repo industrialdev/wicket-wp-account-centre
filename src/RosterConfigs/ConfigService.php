@@ -10,7 +10,7 @@ use WP_Error;
 defined('ABSPATH') || exit;
 
 /**
- * Create, read, and transition roster configs (WWID-3388).
+ * Create, read, and transition roster configs (WWID-3033).
  *
  * Status is an explicit FSM: draft -> published -> archived, with publish /
  * unpublish / archive / restore as the only named transitions. Anything else

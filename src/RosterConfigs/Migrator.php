@@ -8,7 +8,7 @@ namespace WicketAcc\RosterConfigs;
 defined('ABSPATH') || exit;
 
 /**
- * Schema create/upgrade for the roster config tables (WWID-3388).
+ * Schema create/upgrade for the roster config tables (WWID-3033).
  *
  * Version-gated: the installed schema version lives in wp_options and a run
  * is a no-op while it matches DB_VERSION. Bump DB_VERSION whenever the schema

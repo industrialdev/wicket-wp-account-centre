@@ -10,7 +10,7 @@ use HyperFields\HyperFields;
 defined('ABSPATH') || exit;
 
 /**
- * Register the Roster Management admin menu (WWID-3388).
+ * Register the Roster Management admin menu (WWID-3033).
  *
  * Configurations is the landing page. The AORM tether (plan M3 T1) gates on
  * MENU_PRIORITY plus the ACC version, so both values are contract: do not

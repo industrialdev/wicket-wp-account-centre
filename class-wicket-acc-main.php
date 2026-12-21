@@ -95,7 +95,7 @@ if (function_exists('register_activation_hook')) {
     register_activation_hook(__FILE__, static function (): void {
         flush_rewrite_rules();
 
-        // Roster config tables (WWID-3388). Upgrades without deactivation
+        // Roster config tables (WWID-3033). Upgrades without deactivation
         // migrate through Migrator's admin_init version gate instead.
         if (class_exists(Migrator::class)) {
             (new Migrator())->run();
@@ -450,7 +450,7 @@ class WicketAcc
         if (is_admin() || (defined("\WP_CLI") && \WP_CLI)) {
             new HFMigration(); // Migrate CF -> HF options before any HF read
             new AdminSettings();
-            new RosterConfigs\AdminMenu(); // Roster Management menu (WWID-3388)
+            new RosterConfigs\AdminMenu(); // Roster Management menu (WWID-3033)
             new Tweaks();
             new Safeguards(); // Initialize the safeguard class for admin tasks and CLI
             new RequiredPagesNotice(); // Warn when org-roster account pages are missing (WWID-1919)
