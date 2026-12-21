@@ -42,8 +42,10 @@ final class Migrator
     public function __construct()
     {
         // Covers sites activated before the table existed: the version gate
-        // migrates on the first admin request after a plugin update.
+        // migrates on the first admin request after a plugin update. REST
+        // requests never fire admin_init, so the routes also trigger the gate.
         add_action('admin_init', [$this, 'run']);
+        add_action('rest_api_init', [$this, 'run']);
     }
 
     /**
@@ -64,7 +66,26 @@ final class Migrator
         dbDelta($this->buildConfigsSql($wpdb->prefix . self::CONFIGS_TABLE));
         dbDelta($this->buildBindingsSql($wpdb->prefix . self::BINDINGS_TABLE));
 
+        // Never record the version when a table is missing: the next request
+        // would skip the migration and the tables would stay absent.
+        if (!$this->tableExists($wpdb->prefix . self::CONFIGS_TABLE)
+            || !$this->tableExists($wpdb->prefix . self::BINDINGS_TABLE)) {
+            return;
+        }
+
         update_option(self::DB_VERSION_OPTION, self::DB_VERSION);
+    }
+
+    private function tableExists(string $table): bool
+    {
+        global $wpdb;
+        $wpdb->last_error = '';
+
+        $found = $wpdb->get_var(
+            $wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table))
+        );
+
+        return $wpdb->last_error === '' && $found === $table;
     }
 
     /**

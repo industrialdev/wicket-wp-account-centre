@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace WicketAcc\RosterConfigs;
 
+use WP_Error;
+
 // No direct access
 defined('ABSPATH') || exit;
 
@@ -13,6 +15,7 @@ defined('ABSPATH') || exit;
  * In use means bound to any org or group in the bindings table, or referenced
  * by a wicket-acc/roster-management block instance in post content. The block
  * name and config attribute are contract: the M4 block registers with them.
+ * Fails closed: a missing table or database error returns WP_Error.
  *
  * @see atlas://plans/feature-roster-manager-block.md
  */
@@ -25,13 +28,25 @@ final class UsageGuard
     /**
      * In-use counts per source.
      *
-     * @return array{bindings: int, blocks: int}
+     * @return array{bindings: int, blocks: int}|WP_Error
      */
-    public function reasons(int $id): array
+    public function reasons(int $id): array|WP_Error
     {
+        $bindings = $this->bindingCount($id);
+
+        if ($bindings instanceof WP_Error) {
+            return $bindings;
+        }
+
+        $blocks = $this->blockReferenceCount($id);
+
+        if ($blocks instanceof WP_Error) {
+            return $blocks;
+        }
+
         return [
-            'bindings' => $this->bindingCount($id),
-            'blocks' => $this->blockReferenceCount($id),
+            'bindings' => $bindings,
+            'blocks' => $blocks,
         ];
     }
 
@@ -39,34 +54,51 @@ final class UsageGuard
     {
         $reasons = $this->reasons($id);
 
-        return $reasons['bindings'] > 0 || $reasons['blocks'] > 0;
+        return $reasons instanceof WP_Error || $reasons['bindings'] > 0 || $reasons['blocks'] > 0;
     }
 
-    private function bindingCount(int $id): int
+    private function bindingCount(int $id): int|WP_Error
     {
         global $wpdb;
 
         $table = $wpdb->prefix . Migrator::BINDINGS_TABLE;
+        $wpdb->last_error = '';
 
-        if ($wpdb->get_var("SHOW TABLES LIKE '{$table}'") !== $table) {
-            return 0;
+        $found = $wpdb->get_var(
+            $wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table))
+        );
+
+        if ($wpdb->last_error !== '' || $found !== $table) {
+            return $this->unavailable();
         }
 
-        return (int) $wpdb->get_var(
+        $count = $wpdb->get_var(
             $wpdb->prepare("SELECT COUNT(*) FROM {$table} WHERE config_id = %d", $id)
         );
+
+        if ($wpdb->last_error !== '') {
+            return $this->unavailable();
+        }
+
+        return (int) $count;
     }
 
-    private function blockReferenceCount(int $id): int
+    private function blockReferenceCount(int $id): int|WP_Error
     {
         global $wpdb;
 
+        $wpdb->last_error = '';
+
         $contents = $wpdb->get_col(
             $wpdb->prepare(
-                "SELECT post_content FROM {$wpdb->posts} WHERE post_content LIKE %s AND post_status NOT IN ('trash', 'auto-draft')",
+                "SELECT post_content FROM {$wpdb->posts} WHERE post_content LIKE %s AND post_type <> 'revision' AND post_status NOT IN ('trash', 'auto-draft')",
                 '%' . $wpdb->esc_like('wp:' . self::BLOCK_NAME) . '%'
             )
         );
+
+        if ($wpdb->last_error !== '') {
+            return $this->unavailable();
+        }
 
         $count = 0;
 
@@ -85,6 +117,14 @@ final class UsageGuard
         }
 
         return $count;
+    }
+
+    private function unavailable(): WP_Error
+    {
+        return new WP_Error(
+            'roster_config_guard_unavailable',
+            __('The roster config usage check is unavailable.', 'wicket-acc'),
+        );
     }
 
     /**

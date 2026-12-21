@@ -13,9 +13,10 @@ defined('ABSPATH') || exit;
  * Create, read, and transition roster configs (WWID-3033).
  *
  * Status is an explicit FSM: draft -> published -> archived, with publish /
- * unpublish / archive / restore as the only named transitions. Anything else
- * is refused, fail closed. Archive, unpublish, and delete refuse while the
- * config is in use (bindings plus block references).
+ * unpublish / archive / restore as the only named transitions. Restore returns
+ * an archived config to published, its prior status. Anything else is refused,
+ * fail closed. Archive, unpublish, and delete refuse while the config is in use
+ * (bindings plus block references).
  *
  * @see atlas://plans/feature-roster-manager-block.md
  */
@@ -37,7 +38,7 @@ final class ConfigService
         'publish' => [self::STATUS_DRAFT => self::STATUS_PUBLISHED],
         'unpublish' => [self::STATUS_PUBLISHED => self::STATUS_DRAFT],
         'archive' => [self::STATUS_PUBLISHED => self::STATUS_ARCHIVED],
-        'restore' => [self::STATUS_ARCHIVED => self::STATUS_DRAFT],
+        'restore' => [self::STATUS_ARCHIVED => self::STATUS_PUBLISHED],
     ];
 
     /**
@@ -59,7 +60,7 @@ final class ConfigService
      */
     public function create(array $data): array|WP_Error
     {
-        $name = trim((string) ($data['name'] ?? ''));
+        $name = sanitize_text_field(trim((string) ($data['name'] ?? '')));
 
         if ($name === '') {
             return new WP_Error(
@@ -146,7 +147,7 @@ final class ConfigService
         $columns = [];
 
         if (array_key_exists('name', $data)) {
-            $name = trim((string) $data['name']);
+            $name = sanitize_text_field(trim((string) $data['name']));
 
             if ($name === '' || mb_strlen($name) > 191) {
                 return new WP_Error(
@@ -166,6 +167,14 @@ final class ConfigService
                     'roster_config_invalid_type',
                     __('Unknown roster type.', 'wicket-acc'),
                 );
+            }
+
+            if ($rosterType !== $existing['roster_type']) {
+                $inUse = $this->inUseError($id);
+
+                if ($inUse !== null) {
+                    return $inUse;
+                }
             }
 
             $columns['roster_type'] = $rosterType;
@@ -276,14 +285,22 @@ final class ConfigService
      *
      * @return array{live: int, draft: int, archived: int, all: int}
      */
-    public function counts(): array
+    public function counts(?string $rosterType = null): array
     {
         global $wpdb;
 
-        $rows = $wpdb->get_results(
-            'SELECT status, COUNT(*) AS total FROM ' . $this->table() . ' GROUP BY status',
-            ARRAY_A,
-        );
+        $sql = 'SELECT status, COUNT(*) AS total FROM ' . $this->table();
+        $params = [];
+
+        if ($rosterType !== null && $rosterType !== '') {
+            $sql .= ' WHERE roster_type = %s';
+            $params[] = $rosterType;
+        }
+
+        $sql .= ' GROUP BY status';
+        $rows = $params === []
+            ? $wpdb->get_results($sql, ARRAY_A)
+            : $wpdb->get_results($wpdb->prepare($sql, ...$params), ARRAY_A);
         $byStatus = [];
 
         foreach ($rows ?: [] as $row) {
@@ -388,21 +405,27 @@ final class ConfigService
 
         global $wpdb;
 
-        $updated = $wpdb->update(
-            $this->table(),
-            [
-                'status' => $target,
-                'updated_at' => current_time('mysql', true),
-            ],
-            ['id' => $id],
-            ['%s', '%s'],
-            ['%d'],
+        $updated = $wpdb->query(
+            $wpdb->prepare(
+                'UPDATE ' . $this->table() . ' SET status = %s, updated_at = %s WHERE id = %d AND status = %s',
+                $target,
+                current_time('mysql', true),
+                $id,
+                $current['status'],
+            )
         );
 
         if ($updated === false) {
             return new WP_Error(
                 'roster_config_update_failed',
                 __('The config could not be stored.', 'wicket-acc'),
+            );
+        }
+
+        if ($updated === 0) {
+            return new WP_Error(
+                'roster_config_invalid_transition',
+                __('The config status changed before this request completed.', 'wicket-acc'),
             );
         }
 
@@ -415,6 +438,10 @@ final class ConfigService
     private function inUseError(int $id): ?WP_Error
     {
         $reasons = (new UsageGuard())->reasons($id);
+
+        if ($reasons instanceof WP_Error) {
+            return $reasons;
+        }
 
         if ($reasons['bindings'] === 0 && $reasons['blocks'] === 0) {
             return null;

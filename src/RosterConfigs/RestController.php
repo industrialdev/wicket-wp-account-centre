@@ -52,7 +52,7 @@ final class RestController
                 'permission_callback' => [$this, 'canManage'],
                 'callback' => [$this, 'handleCreate'],
                 'args' => [
-                    'name' => ['type' => 'string', 'required' => true],
+                    'name' => ['type' => 'string', 'required' => true, 'sanitize_callback' => 'sanitize_text_field'],
                     'roster_type' => ['type' => 'string'],
                 ],
             ],
@@ -71,7 +71,7 @@ final class RestController
                 'callback' => [$this, 'handleUpdate'],
                 'args' => [
                     'id' => ['type' => 'integer', 'required' => true, 'sanitize_callback' => 'absint'],
-                    'name' => ['type' => 'string'],
+                    'name' => ['type' => 'string', 'sanitize_callback' => 'sanitize_text_field'],
                     'roster_type' => ['type' => 'string'],
                 ],
             ],
@@ -103,8 +103,9 @@ final class RestController
         $filter = (string) $request->get_param('filter');
         $args = ['statuses' => $this->statusesFor($filter)];
         $rosterType = $request->get_param('roster_type');
+        $rosterType = is_string($rosterType) && $rosterType !== '' ? $rosterType : null;
 
-        if (is_string($rosterType) && $rosterType !== '') {
+        if ($rosterType !== null) {
             $args['roster_type'] = $rosterType;
         }
 
@@ -112,7 +113,7 @@ final class RestController
 
         return new WP_REST_Response([
             'items' => $service->all($args),
-            'counts' => $service->counts(),
+            'counts' => $service->counts($rosterType),
         ], 200);
     }
 
@@ -208,13 +209,20 @@ final class RestController
     {
         $status = match ($error->get_error_code()) {
             'roster_config_not_found' => 404,
-            'roster_config_in_use' => 409,
-            'roster_config_create_failed',
-            'roster_config_update_failed',
-            'roster_config_delete_failed' => 500,
-            default => 400,
+            'roster_config_in_use',
+            'roster_config_invalid_transition' => 409,
+            'roster_config_name_required',
+            'roster_config_name_too_long',
+            'roster_config_name_invalid',
+            'roster_config_invalid_type',
+            'roster_config_invalid_json_field' => 400,
+            default => 500,
         };
 
-        return new WP_Error($error->get_error_code(), $error->get_error_message(), ['status' => $status]);
+        $data = $error->get_error_data();
+        $data = is_array($data) ? $data : [];
+        $data['status'] = $status;
+
+        return new WP_Error($error->get_error_code(), $error->get_error_message(), $data);
     }
 }
