@@ -10,6 +10,7 @@ use WicketAcc\Admin\Tweaks;
 use WicketAcc\Mdp\Init as Mdp;
 use WicketAcc\RosterConfigs\ConfigService;
 use WicketAcc\RosterConfigs\Migrator;
+use WicketAcc\RosterConfigs\RestController as RosterConfigsRestController;
 use WicketAcc\Services\Notification;
 use WicketORM\OrgMan;
 
@@ -446,6 +447,7 @@ class WicketAcc
         new Assets();
         new ProfileImageMdpFieldSettings();
         new Migrator();
+        new RosterConfigsRestController(); // Roster config REST CRUD (WWID-3033)
 
         if (is_admin() || (defined("\WP_CLI") && \WP_CLI)) {
             new HFMigration(); // Migrate CF -> HF options before any HF read

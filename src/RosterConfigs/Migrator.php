@@ -22,7 +22,7 @@ final class Migrator
     /**
      * Current database schema version.
      */
-    public const DB_VERSION = '1.0';
+    public const DB_VERSION = '1.1';
 
     /**
      * wp_options key that stores the installed schema version.
@@ -33,6 +33,11 @@ final class Migrator
      * Config table name without the $wpdb prefix.
      */
     public const CONFIGS_TABLE = 'wicket_acc_roster_configs';
+
+    /**
+     * Bindings table name without the $wpdb prefix.
+     */
+    public const BINDINGS_TABLE = 'wicket_acc_roster_bindings';
 
     public function __construct()
     {
@@ -57,6 +62,7 @@ final class Migrator
         global $wpdb;
 
         dbDelta($this->buildConfigsSql($wpdb->prefix . self::CONFIGS_TABLE));
+        dbDelta($this->buildBindingsSql($wpdb->prefix . self::BINDINGS_TABLE));
 
         update_option(self::DB_VERSION_OPTION, self::DB_VERSION);
     }
@@ -85,6 +91,31 @@ final class Migrator
   PRIMARY KEY  (id),
   KEY status (status),
   KEY roster_type (roster_type)
+) {$charsetCollate};";
+    }
+
+    /**
+     * CREATE TABLE for the org and group bindings.
+     *
+     * One active binding per bound UUID: unique keys on org_uuid and
+     * group_uuid, with the unused column NULL for the other binding kind.
+     */
+    private function buildBindingsSql(string $table): string
+    {
+        global $wpdb;
+        $charsetCollate = $wpdb->get_charset_collate();
+
+        return "CREATE TABLE {$table} (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  config_id BIGINT UNSIGNED NOT NULL,
+  org_uuid VARCHAR(64) NULL DEFAULT NULL,
+  group_uuid VARCHAR(64) NULL DEFAULT NULL,
+  created_at DATETIME NULL DEFAULT NULL,
+  updated_at DATETIME NULL DEFAULT NULL,
+  PRIMARY KEY  (id),
+  UNIQUE KEY org_uuid (org_uuid),
+  UNIQUE KEY group_uuid (group_uuid),
+  KEY config_id (config_id)
 ) {$charsetCollate};";
     }
 }

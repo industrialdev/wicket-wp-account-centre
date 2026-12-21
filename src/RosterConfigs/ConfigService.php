@@ -14,8 +14,8 @@ defined('ABSPATH') || exit;
  *
  * Status is an explicit FSM: draft -> published -> archived, with publish /
  * unpublish / archive / restore as the only named transitions. Anything else
- * is refused, fail closed. The in-use guard (bindings plus block references)
- * lands with the M1 T2 REST layer and attaches to archive and unpublish.
+ * is refused, fail closed. Archive, unpublish, and delete refuse while the
+ * config is in use (bindings plus block references).
  *
  * @see atlas://plans/feature-roster-manager-block.md
  */
@@ -245,6 +245,12 @@ final class ConfigService
             $params[] = (string) $args['status'];
         }
 
+        if (!empty($args['statuses']) && is_array($args['statuses'])) {
+            $placeholders = implode(', ', array_fill(0, count($args['statuses']), '%s'));
+            $where[] = "status IN ({$placeholders})";
+            $params = array_merge($params, array_map('strval', $args['statuses']));
+        }
+
         if (!empty($args['roster_type'])) {
             $where[] = 'roster_type = %s';
             $params[] = (string) $args['roster_type'];
@@ -263,6 +269,65 @@ final class ConfigService
             : $wpdb->get_results($wpdb->prepare($sql, ...$params), ARRAY_A);
 
         return array_map([$this, 'decodeRow'], $rows ?: []);
+    }
+
+    /**
+     * Per-status totals for the list filters.
+     *
+     * @return array{live: int, draft: int, archived: int, all: int}
+     */
+    public function counts(): array
+    {
+        global $wpdb;
+
+        $rows = $wpdb->get_results(
+            'SELECT status, COUNT(*) AS total FROM ' . $this->table() . ' GROUP BY status',
+            ARRAY_A,
+        );
+        $byStatus = [];
+
+        foreach ($rows ?: [] as $row) {
+            $byStatus[(string) $row['status']] = (int) $row['total'];
+        }
+
+        return [
+            'live' => $byStatus[self::STATUS_PUBLISHED] ?? 0,
+            'draft' => $byStatus[self::STATUS_DRAFT] ?? 0,
+            'archived' => $byStatus[self::STATUS_ARCHIVED] ?? 0,
+            'all' => array_sum($byStatus),
+        ];
+    }
+
+    /**
+     * Delete a config that nothing references.
+     */
+    public function delete(int $id): bool|WP_Error
+    {
+        if ($this->get($id) === null) {
+            return new WP_Error(
+                'roster_config_not_found',
+                __('Config not found.', 'wicket-acc'),
+            );
+        }
+
+        $inUse = $this->inUseError($id);
+
+        if ($inUse !== null) {
+            return $inUse;
+        }
+
+        global $wpdb;
+
+        $deleted = $wpdb->delete($this->table(), ['id' => $id], ['%d']);
+
+        if ($deleted === false) {
+            return new WP_Error(
+                'roster_config_delete_failed',
+                __('The config could not be deleted.', 'wicket-acc'),
+            );
+        }
+
+        return true;
     }
 
     public function publish(int $id): array|WP_Error
@@ -313,6 +378,14 @@ final class ConfigService
             );
         }
 
+        if (in_array($action, ['unpublish', 'archive'], true)) {
+            $inUse = $this->inUseError($id);
+
+            if ($inUse !== null) {
+                return $inUse;
+            }
+        }
+
         global $wpdb;
 
         $updated = $wpdb->update(
@@ -334,6 +407,24 @@ final class ConfigService
         }
 
         return $this->get($id);
+    }
+
+    /**
+     * Refuse while any binding or block reference points at the config.
+     */
+    private function inUseError(int $id): ?WP_Error
+    {
+        $reasons = (new UsageGuard())->reasons($id);
+
+        if ($reasons['bindings'] === 0 && $reasons['blocks'] === 0) {
+            return null;
+        }
+
+        return new WP_Error(
+            'roster_config_in_use',
+            __('This config is in use by a binding or block reference.', 'wicket-acc'),
+            ['reasons' => $reasons],
+        );
     }
 
     /**
