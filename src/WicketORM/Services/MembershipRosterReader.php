@@ -928,12 +928,13 @@ class MembershipRosterReader
             $result = $this->prepareMembersResult(
                 $filtered_response,
                 [
-                    'org_uuid'        => $orgUuid,
-                    'membership_uuid' => $membershipUuid,
-                    'page'            => 1,
-                    'size'            => 1,
-                    'query'           => '',
-                    'lazy'            => false,
+                    'org_uuid'                 => $orgUuid,
+                    'membership_uuid'          => $membershipUuid,
+                    'page'                     => 1,
+                    'size'                     => 1,
+                    'query'                    => '',
+                    'lazy'                     => false,
+                    'fail_on_connection_error' => true,
                 ]
             );
         } catch (\Throwable $e) {
@@ -972,6 +973,7 @@ class MembershipRosterReader
         $orgUuid = (string) ($context['org_uuid'] ?? '');
         $membershipUuid = $context['membership_uuid'] ?? null;
         $isLazy = (bool) ($context['lazy'] ?? false);
+        $failOnConnectionError = (bool) ($context['fail_on_connection_error'] ?? false);
 
         $rawMembers = [];
         if (is_array($membersResponse)) {
@@ -1041,6 +1043,7 @@ class MembershipRosterReader
 
         // Pre-fetch connections and roles for all unique people to avoid N+1 calls inside the loop.
         $connectionsByPerson = [];
+        $connectionPrefetchFailures = [];
         $rolesByPerson = [];
         if (!$isLazy && !empty($rawMembers) && !empty($orgUuid) && function_exists('wicket_api_client')) {
             $uniquePersonIds = [];
@@ -1078,8 +1081,11 @@ class MembershipRosterReader
                             } else {
                                 $connectionsByPerson[$personId] = [];
                             }
+                        } else {
+                            $connectionPrefetchFailures[$personId] = true;
                         }
                     } catch (\Throwable $e) {
+                        $connectionPrefetchFailures[$personId] = true;
                         $logger->warning('Failed to pre-fetch connections', ['person_id' => $personId, 'error' => $e->getMessage()]);
                     }
 
@@ -1223,12 +1229,20 @@ class MembershipRosterReader
             $relationshipDescription = null;
             $personConnectionIds = []; // Store all connection IDs for this organization
             if ($personUuid && !$isLazy) {
+                $connectionLookupFailed = false;
+                $prefetchFailed = isset($connectionPrefetchFailures[$personUuid]);
                 try {
                     // Use pre-fetched data if available, fallback for safety
                     if (isset($connectionsByPerson[$personUuid])) {
                         $connectionsData = $connectionsByPerson[$personUuid];
+                    } elseif ($failOnConnectionError && $prefetchFailed) {
+                        $connectionLookupFailed = true;
+                        $connectionsData = [];
                     } else {
                         $connections = $this->connectionService()->getPersonConnectionsById($personUuid);
+                        if ($connections === false) {
+                            $connectionLookupFailed = true;
+                        }
                         $connectionsData = $connections['data'] ?? [];
                     }
 
@@ -1282,6 +1296,7 @@ class MembershipRosterReader
                         }
                     }
                 } catch (\Throwable $e) {
+                    $connectionLookupFailed = true;
                     $logger->warning(
                         'Failed to process person connections',
                         [
@@ -1290,6 +1305,10 @@ class MembershipRosterReader
                             'error'     => $e->getMessage(),
                         ]
                     );
+                }
+
+                if ($failOnConnectionError && $connectionLookupFailed) {
+                    throw new \RuntimeException('Connection lookup failed for person ' . $personUuid);
                 }
             }
 

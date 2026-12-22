@@ -18,6 +18,16 @@ $presentation_config = is_array($orgman_config['presentation'] ?? null) ? $orgma
 $view_config = is_array($presentation_config['member_view'] ?? null) ? $presentation_config['member_view'] : [];
 $member_list_config = is_array($presentation_config['member_list'] ?? null) ? $presentation_config['member_list'] : [];
 $account_status_config = is_array($member_list_config['account_status'] ?? null) ? $member_list_config['account_status'] : [];
+$member_list_labels = is_array($member_list_config['labels'] ?? null) ? $member_list_config['labels'] : [];
+$resolve_member_list_label = static function (string $key, string $default) use ($member_list_labels): string {
+    $label = $member_list_labels[$key] ?? '';
+
+    return is_string($label) && $label !== '' ? $label : $default;
+};
+$edit_member_label = $resolve_member_list_label('edit_member', __('Edit Permissions', 'wicket-acc'));
+$edit_member_for_label = $resolve_member_list_label('edit_member_for', __('Edit Permissions for', 'wicket-acc'));
+$save_update_label = $resolve_member_list_label('save_update', __('Save Permissions', 'wicket-acc'));
+$hide_empty_roles = (bool) ($member_list_config['hide_empty_roles'] ?? false);
 $groups_view_config = is_array($orgman_config['groups']['presentation'] ?? null) ? $orgman_config['groups']['presentation'] : [];
 
 $search_clear_requires_submit = (bool) ($view_config['search_clear_requires_submit'] ?? false);
@@ -402,8 +412,8 @@ $remove_member_auto_close_enabled = ($mode === 'groups')
 
                     <h2 class="wp-block-heading has-heading-sm-font-size wt_text-2xl wt_font-semibold wt_mb-4">
                         <span
-                            data-text="$currentMemberName ? '<?php echo esc_js(__('Edit Permissions for', 'wicket-acc')); ?> ' + $currentMemberName : '<?php echo esc_js(__('Edit Permissions', 'wicket-acc')); ?>'">
-                            <?php echo esc_html__('Edit Permissions', 'wicket-acc'); ?>
+                            data-text="$currentMemberName ? '<?php echo esc_js($edit_member_for_label); ?> ' + $currentMemberName : '<?php echo esc_js($edit_member_label); ?>'">
+                            <?php echo esc_html($edit_member_label); ?>
                         </span>
                     </h2>
 
@@ -488,6 +498,7 @@ $remove_member_auto_close_enabled = ($mode === 'groups')
                             </div>
                         <?php endif; ?>
 
+                        <?php if (!$hide_empty_roles || !empty($available_roles)) : ?>
                         <div class="wt_mb-6">
                             <p class="wt_font-bold wt_mb-3"><?php esc_html_e('Roles', 'wicket-acc'); ?></p>
                             <?php if (!empty($available_roles)) : ?>
@@ -514,6 +525,7 @@ $remove_member_auto_close_enabled = ($mode === 'groups')
                                 <p class="wt_text-sm wt_text-content"><?php esc_html_e('No roles available.', 'wicket-acc'); ?></p>
                             <?php endif; ?>
                         </div>
+                        <?php endif; ?>
 
                         <div class="wt_flex wt_justify-end wt_gap-3" data-show="!$editPermissionsSuccess">
                             <button
@@ -531,7 +543,7 @@ $remove_member_auto_close_enabled = ($mode === 'groups')
                                 data-class="{ 'wt_pointer-events-none': $editPermissionsSubmitting || $editPermissionsLoading || $editPermissionsLoadFailed, 'wt_opacity-50': $editPermissionsSubmitting || $editPermissionsLoading || $editPermissionsLoadFailed, 'wt_is-loading': $editPermissionsSubmitting }"
                                 data-attr:aria-disabled="$editPermissionsSubmitting || $editPermissionsLoading || $editPermissionsLoadFailed ? 'true' : 'false'">
                                 <span class="wt_submit_label">
-                                    <?php esc_html_e('Save Permissions', 'wicket-acc'); ?>
+                                    <?php echo esc_html($save_update_label); ?>
                                 </span>
                                 <span
                                     class="wt_loader wt_loader_button wt_submit_loader"

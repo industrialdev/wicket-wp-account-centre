@@ -18,7 +18,6 @@
 use starfederation\datastar\ServerSentEventGenerator;
 use WicketORM\Helpers\MemberEditDataSignals;
 use WicketORM\Helpers\PermissionHelper;
-use WicketORM\Services\CacheService;
 use WicketORM\Services\ConfigService;
 use WicketORM\Services\MemberService;
 use WicketORM\Services\MembershipService;
@@ -75,26 +74,12 @@ $membership_uuid = $resolved_membership_uuid;
 $config_service = new ConfigService();
 $member_service = new MemberService($config_service);
 
-// Same cached full load the lazy-details endpoint uses; the membership generation
-// salt keeps this consistent with the list after saves clear the members cache.
-$cache_service = new CacheService();
-$gen = $cache_service->getMembershipGeneration($membership_uuid);
-$cache_key = 'orgman_member_edit_data_' . md5($person_uuid . $org_uuid . $membership_uuid . $gen);
-$member = $cache_service->get($cache_key);
-
-if (false === $member) {
-    // Release-line readers throw MemberLookupFailedException on transport
-    // failures; main returns null. Catch both so the modal degrades to the
-    // load-failed state instead of erroring the stream.
-    try {
-        $member = $member_service->getMemberByPersonUuid($person_uuid, $membership_uuid, $org_uuid);
-    } catch (Throwable $e) {
-        $fail('reader_exception: ' . $e->getMessage());
-    }
-
-    if ($member) {
-        $cache_service->set($cache_key, $member);
-    }
+// Read live every open: a cached seed can pre-check the wrong relationship set
+// after out-of-band MDP changes.
+try {
+    $member = $member_service->getMemberByPersonUuid($person_uuid, $membership_uuid, $org_uuid);
+} catch (Throwable $e) {
+    $fail('reader_exception: ' . $e->getMessage());
 }
 
 if (!$member || is_wp_error($member)) {

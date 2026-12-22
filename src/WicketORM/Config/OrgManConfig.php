@@ -363,6 +363,12 @@ final class OrgManConfig
                     'show_edit_permissions' => true,
                     'show_remove_button' => true,
                     'show_bulk_upload' => false,
+                    'labels' => [
+                        'edit_member' => __('Edit Permissions', 'wicket-acc'),
+                        'edit_member_for' => __('Edit Permissions for', 'wicket-acc'),
+                        'save_update' => __('Save Permissions', 'wicket-acc'),
+                    ],
+                    'hide_empty_roles' => false,
                     'display_roles' => [
                         'allowlist' => [],
                         'denylist' => [],
@@ -464,7 +470,7 @@ final class OrgManConfig
                     'enabled' => true,
                     'duration' => 5 * 60,
                     'search_clear_cache_duration' => 1 * 60 * 60,
-                    'cache_salt' => '202610131800',
+                    'cache_salt' => '202612221530',
                 ],
             ],
             'removal' => [
