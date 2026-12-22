@@ -363,6 +363,12 @@ final class OrgManConfig
                     'show_edit_permissions' => true,
                     'show_remove_button' => true,
                     'show_bulk_upload' => false,
+                    'labels' => [
+                        'edit_member' => __('Edit Permissions', 'wicket-acc'),
+                        'edit_member_for' => __('Edit Permissions for', 'wicket-acc'),
+                        'save_update' => __('Save Permissions', 'wicket-acc'),
+                    ],
+                    'hide_empty_roles' => false,
                     'display_roles' => [
                         'allowlist' => [],
                         'denylist' => [],

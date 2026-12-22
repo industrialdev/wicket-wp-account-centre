@@ -932,8 +932,9 @@ class MembershipRosterReader
                     'membership_uuid' => $membershipUuid,
                     'page'            => 1,
                     'size'            => 1,
-                    'query'           => '',
-                    'lazy'            => false,
+                    'query'                   => '',
+                    'lazy'                    => false,
+                    'fail_on_connection_error' => true,
                 ]
             );
         } catch (\Throwable $e) {
@@ -972,6 +973,7 @@ class MembershipRosterReader
         $orgUuid = (string) ($context['org_uuid'] ?? '');
         $membershipUuid = $context['membership_uuid'] ?? null;
         $isLazy = (bool) ($context['lazy'] ?? false);
+        $failOnConnectionError = (bool) ($context['fail_on_connection_error'] ?? false);
 
         $rawMembers = [];
         if (is_array($membersResponse)) {
@@ -1223,12 +1225,16 @@ class MembershipRosterReader
             $relationshipDescription = null;
             $personConnectionIds = []; // Store all connection IDs for this organization
             if ($personUuid && !$isLazy) {
+                $connectionLookupFailed = false;
                 try {
                     // Use pre-fetched data if available, fallback for safety
                     if (isset($connectionsByPerson[$personUuid])) {
                         $connectionsData = $connectionsByPerson[$personUuid];
                     } else {
                         $connections = $this->connectionService()->getPersonConnectionsById($personUuid);
+                        if ($connections === false) {
+                            $connectionLookupFailed = true;
+                        }
                         $connectionsData = $connections['data'] ?? [];
                     }
 
@@ -1282,6 +1288,7 @@ class MembershipRosterReader
                         }
                     }
                 } catch (\Throwable $e) {
+                    $connectionLookupFailed = true;
                     $logger->warning(
                         'Failed to process person connections',
                         [
@@ -1290,6 +1297,10 @@ class MembershipRosterReader
                             'error'     => $e->getMessage(),
                         ]
                     );
+                }
+
+                if ($failOnConnectionError && $connectionLookupFailed) {
+                    throw new \RuntimeException('Connection lookup failed for person ' . $personUuid);
                 }
             }
 

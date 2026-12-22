@@ -81,6 +81,11 @@ $member_view_config = is_array($presentation_config['member_view'] ?? null)
 $show_remove_button_by_config = (bool) ($member_list_config['show_remove_button'] ?? true);
 $show_bulk_upload = (bool) ($member_list_config['show_bulk_upload'] ?? false);
 $seat_limit_message = (string) ($member_list_config['seat_limit_message'] ?? __('All seats have been assigned. Please purchase additional seats to add more members.', 'wicket-acc'));
+$member_list_labels = is_array($member_list_config['labels'] ?? null) ? $member_list_config['labels'] : [];
+$edit_member_label = (string) ($member_list_labels['edit_member'] ?? __('Edit Permissions', 'wicket-acc'));
+$edit_member_for_label = (string) ($member_list_labels['edit_member_for'] ?? __('Edit Permissions for', 'wicket-acc'));
+$save_update_label = (string) ($member_list_labels['save_update'] ?? __('Save Permissions', 'wicket-acc'));
+$hide_empty_roles = (bool) ($member_list_config['hide_empty_roles'] ?? false);
 $remove_policy_callout = is_array($member_list_config['remove_policy_callout'] ?? null)
     ? $member_list_config['remove_policy_callout']
     : [];
@@ -398,7 +403,9 @@ $no_members_message = __('No members found.', 'wicket-acc');
                                 $editPermissionsStagedDescription = '';
                                 $editPermissionsStagedRoles = [];
                                 $editPermissionsStagedRelationshipType = '';
+                                $editPermissionsStagedRelationshipTypes = [];
                                 $editPermissionsStagedLoadFailed = false;
+                                $currentMemberRelationshipTypes = [];
                                 $currentMemberUuid = '<?php echo esc_js($member_uuid ?? ''); ?>';
                                 $currentMemberName = '<?php echo esc_js($member['full_name'] ?? ''); ?>';
                                 (() => { try { $currentMemberRoles = JSON.parse(evt.currentTarget.dataset.memberRoles || '[]'); } catch (e) { $currentMemberRoles = []; } })();
@@ -408,7 +415,7 @@ $no_members_message = __('No members found.', 'wicket-acc');
                                 $editPermissionsModalOpen = true;
                                 @get('<?php echo esc_js(add_query_arg(['template' => 'process/member-edit-data', 'person_uuid' => (string) ($member_uuid ?? ''), 'org_uuid' => (string) $org_uuid, 'membership_uuid' => (string) ($membership_uuid ?? '')], OrgHelpers\template_url())); ?>')
                             ">
-                            <?php esc_html_e('Edit Permissions', 'wicket-acc'); ?>
+                            <?php echo esc_html($edit_member_label); ?>
                             <svg class="wt_w-4 wt_h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6M18.414 8.414 19.5 7.328a2 2 0 0 0 0-2.828 2 2 0 0 0-2.828 0L15.586 5.586M18.414 8.414l-6.036 6.036a2 2 0 0 1-1.388.584L8.414 15.586l.586-2.95A2 2 0 0 1 10 11.248l5.586-5.662M18.414 8.414 15.586 5.586" />
                             </svg>
@@ -590,8 +597,8 @@ $no_members_message = __('No members found.', 'wicket-acc');
 
             <h2 class="wp-block-heading has-heading-sm-font-size wt_text-2xl wt_font-semibold wt_mb-4">
                 <span
-                    data-text="$currentMemberName ? '<?php echo esc_js(__('Edit Permissions for', 'wicket-acc')); ?> ' + $currentMemberName : '<?php echo esc_js(__('Edit Permissions', 'wicket-acc')); ?>'">
-                    <?php echo esc_html__('Edit Permissions', 'wicket-acc'); ?>
+                    data-text="$currentMemberName ? '<?php echo esc_js($edit_member_for_label); ?> ' + $currentMemberName : '<?php echo esc_js($edit_member_label); ?>'">
+                    <?php echo esc_html($edit_member_label); ?>
                 </span>
             </h2>
 
@@ -626,7 +633,7 @@ $no_members_message = __('No members found.', 'wicket-acc');
                     <p class="wt_font-bold wt_mb-3"><?php esc_html_e('Additional Relationship Types', 'wicket-acc'); ?></p>
                     <div class="wt_space-y-2">
                         <?php foreach ($relationship_types as $type_key => $type_label): ?>
-                            <?php // Member slugs from the reader are normalized; a raw config key would never match and the next save would end that relationship. ?>
+                            <?php // Member slugs from the reader are normalized; a raw config key would never match and the next save would end that relationship.?>
                             <?php $type_slug = OrgHelpers\RelationshipHelper::normalize_relationship_type((string) $type_key); ?>
                             <div class="wt_flex wt_items-center wt_gap-2">
                                 <label class="wt_flex wt_items-center wt_gap-2 wt_cursor-pointer">
@@ -659,6 +666,7 @@ $no_members_message = __('No members found.', 'wicket-acc');
                 </div>
                 <?php endif; ?>
 
+                <?php if (!$hide_empty_roles || !empty($available_roles)): ?>
                 <div class="wt_mb-6">
                     <p class="wt_font-bold wt_mb-3"><?php esc_html_e('Roles', 'wicket-acc'); ?></p>
                     <?php if (!empty($available_roles)): ?>
@@ -686,6 +694,7 @@ $no_members_message = __('No members found.', 'wicket-acc');
                         <p class="wt_text-sm wt_text-content"><?php esc_html_e('No roles available.', 'wicket-acc'); ?></p>
                     <?php endif; ?>
                 </div>
+                <?php endif; ?>
 
                 <div class="wt_flex wt_justify-end wt_gap-3" data-show="!$editPermissionsSuccess">
                     <button
@@ -705,7 +714,7 @@ $no_members_message = __('No members found.', 'wicket-acc');
                         data-attr:aria-disabled="$editPermissionsSubmitting || $editPermissionsLoading || $editPermissionsLoadFailed ? 'true' : 'false'"
                     >
                         <span class="wt_submit_label">
-                            <?php esc_html_e('Save Permissions', 'wicket-acc'); ?>
+                            <?php echo esc_html($save_update_label); ?>
                         </span>
                         <span
                             class="wt_loader wt_loader_button wt_submit_loader"

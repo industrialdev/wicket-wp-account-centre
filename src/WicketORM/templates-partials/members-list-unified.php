@@ -57,6 +57,8 @@ $ui_config = is_array($orgman_config['ui']['member_list'] ?? null)
 $show_edit_permissions_default = (bool) ($member_list_config['show_edit_permissions'] ?? true);
 $show_remove_button_default = (bool) ($member_list_config['show_remove_button'] ?? true);
 $seat_limit_message = (string) ($member_list_config['seat_limit_message'] ?? __('All seats have been assigned. Please purchase additional seats to add more members.', 'wicket-acc'));
+$member_list_labels = is_array($member_list_config['labels'] ?? null) ? $member_list_config['labels'] : [];
+$edit_member_label = (string) ($member_list_labels['edit_member'] ?? __('Edit Permissions', 'wicket-acc'));
 $remove_policy_callout = is_array($member_list_config['remove_policy_callout'] ?? null)
     ? $member_list_config['remove_policy_callout']
     : [];
@@ -384,7 +386,9 @@ $show_remove_policy_callout = (
                                     $editPermissionsStagedDescription = '';
                                     $editPermissionsStagedRoles = [];
                                     $editPermissionsStagedRelationshipType = '';
+                                    $editPermissionsStagedRelationshipTypes = [];
                                     $editPermissionsStagedLoadFailed = false;
+                                    $currentMemberRelationshipTypes = [];
                                     $currentMemberUuid = '<?php echo esc_js($member_uuid); ?>';
                                     $currentMemberName = '<?php echo esc_js($member_name); ?>';
                                     (() => { try { $currentMemberRoles = JSON.parse(evt.currentTarget.dataset.memberRoles || '[]'); } catch (e) { $currentMemberRoles = []; } })();
@@ -395,7 +399,7 @@ $show_remove_policy_callout = (
                                     $editPermissionsModalOpen = true;
                                     @get('<?php echo esc_js($member_edit_data_url); ?>')
                                 ">
-                                <?php esc_html_e('Edit Permissions', 'wicket-acc'); ?>
+                                <?php echo esc_html($edit_member_label); ?>
                                 <svg class="wt_w-4 wt_h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
                                     <path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6M18.414 8.414 19.5 7.328a2 2 0 0 0 0-2.828 2 2 0 0 0-2.828 0L15.586 5.586M18.414 8.414l-6.036 6.036a2 2 0 0 1-1.388.584L8.414 15.586l.586-2.95A2 2 0 0 1 10 11.248l5.586-5.662M18.414 8.414 15.586 5.586" />
                                 </svg>
