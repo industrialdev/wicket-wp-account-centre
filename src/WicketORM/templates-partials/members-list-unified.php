@@ -58,7 +58,12 @@ $show_edit_permissions_default = (bool) ($member_list_config['show_edit_permissi
 $show_remove_button_default = (bool) ($member_list_config['show_remove_button'] ?? true);
 $seat_limit_message = (string) ($member_list_config['seat_limit_message'] ?? __('All seats have been assigned. Please purchase additional seats to add more members.', 'wicket-acc'));
 $member_list_labels = is_array($member_list_config['labels'] ?? null) ? $member_list_config['labels'] : [];
-$edit_member_label = (string) ($member_list_labels['edit_member'] ?? __('Edit Permissions', 'wicket-acc'));
+$resolve_member_list_label = static function (string $key, string $default) use ($member_list_labels): string {
+    $label = $member_list_labels[$key] ?? '';
+
+    return is_string($label) && $label !== '' ? $label : $default;
+};
+$edit_member_label = $resolve_member_list_label('edit_member', __('Edit Permissions', 'wicket-acc'));
 $remove_policy_callout = is_array($member_list_config['remove_policy_callout'] ?? null)
     ? $member_list_config['remove_policy_callout']
     : [];

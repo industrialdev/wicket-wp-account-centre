@@ -59,7 +59,7 @@ class ConfigHelper extends Helper
     {
         $config = self::get_config();
 
-        return (string) ($config['platform']['cache']['cache_salt'] ?? '202604231700');
+        return (string) ($config['platform']['cache']['cache_salt'] ?? '202612221530');
     }
 
     /**

@@ -19,9 +19,14 @@ $view_config = is_array($presentation_config['member_view'] ?? null) ? $presenta
 $member_list_config = is_array($presentation_config['member_list'] ?? null) ? $presentation_config['member_list'] : [];
 $account_status_config = is_array($member_list_config['account_status'] ?? null) ? $member_list_config['account_status'] : [];
 $member_list_labels = is_array($member_list_config['labels'] ?? null) ? $member_list_config['labels'] : [];
-$edit_member_label = (string) ($member_list_labels['edit_member'] ?? __('Edit Permissions', 'wicket-acc'));
-$edit_member_for_label = (string) ($member_list_labels['edit_member_for'] ?? __('Edit Permissions for', 'wicket-acc'));
-$save_update_label = (string) ($member_list_labels['save_update'] ?? __('Save Permissions', 'wicket-acc'));
+$resolve_member_list_label = static function (string $key, string $default) use ($member_list_labels): string {
+    $label = $member_list_labels[$key] ?? '';
+
+    return is_string($label) && $label !== '' ? $label : $default;
+};
+$edit_member_label = $resolve_member_list_label('edit_member', __('Edit Permissions', 'wicket-acc'));
+$edit_member_for_label = $resolve_member_list_label('edit_member_for', __('Edit Permissions for', 'wicket-acc'));
+$save_update_label = $resolve_member_list_label('save_update', __('Save Permissions', 'wicket-acc'));
 $hide_empty_roles = (bool) ($member_list_config['hide_empty_roles'] ?? false);
 $groups_view_config = is_array($orgman_config['groups']['presentation'] ?? null) ? $orgman_config['groups']['presentation'] : [];
 
@@ -440,7 +445,7 @@ $remove_member_auto_close_enabled = ($mode === 'groups')
                                 <p class="wt_font-bold wt_mb-3"><?php esc_html_e('Additional Relationship Types', 'wicket-acc'); ?></p>
                                 <div class="wt_space-y-2">
                                     <?php foreach ($relationship_types as $type_key => $type_label) : ?>
-                                        <?php // Member slugs from the reader are normalized; a raw config key would never match and the next save would end that relationship.?>
+                                        <?php // Member slugs from the reader are normalized; a raw config key would never match and the next save would end that relationship. ?>
                                         <?php $type_slug = OrgHelpers\RelationshipHelper::normalize_relationship_type((string) $type_key); ?>
                                         <div class="wt_flex wt_items-center wt_gap-2">
                                             <label class="wt_flex wt_items-center wt_gap-2 wt_cursor-pointer">

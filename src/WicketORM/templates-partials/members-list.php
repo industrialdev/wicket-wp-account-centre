@@ -82,9 +82,14 @@ $show_remove_button_by_config = (bool) ($member_list_config['show_remove_button'
 $show_bulk_upload = (bool) ($member_list_config['show_bulk_upload'] ?? false);
 $seat_limit_message = (string) ($member_list_config['seat_limit_message'] ?? __('All seats have been assigned. Please purchase additional seats to add more members.', 'wicket-acc'));
 $member_list_labels = is_array($member_list_config['labels'] ?? null) ? $member_list_config['labels'] : [];
-$edit_member_label = (string) ($member_list_labels['edit_member'] ?? __('Edit Permissions', 'wicket-acc'));
-$edit_member_for_label = (string) ($member_list_labels['edit_member_for'] ?? __('Edit Permissions for', 'wicket-acc'));
-$save_update_label = (string) ($member_list_labels['save_update'] ?? __('Save Permissions', 'wicket-acc'));
+$resolve_member_list_label = static function (string $key, string $default) use ($member_list_labels): string {
+    $label = $member_list_labels[$key] ?? '';
+
+    return is_string($label) && $label !== '' ? $label : $default;
+};
+$edit_member_label = $resolve_member_list_label('edit_member', __('Edit Permissions', 'wicket-acc'));
+$edit_member_for_label = $resolve_member_list_label('edit_member_for', __('Edit Permissions for', 'wicket-acc'));
+$save_update_label = $resolve_member_list_label('save_update', __('Save Permissions', 'wicket-acc'));
 $hide_empty_roles = (bool) ($member_list_config['hide_empty_roles'] ?? false);
 $remove_policy_callout = is_array($member_list_config['remove_policy_callout'] ?? null)
     ? $member_list_config['remove_policy_callout']
@@ -561,7 +566,7 @@ $no_members_message = __('No members found.', 'wicket-acc');
 </div>
 
 <?php if (!$is_hypermedia_request): ?>
-<!-- Edit Permissions Modal - Single modal using pure Datastar -->
+<!-- Edit Member Modal - Single modal using pure Datastar -->
 <div class="wt_mt-6" data-signals='{"editPermissionsModalOpen": false, "editPermissionsSubmitting": false, "editPermissionsSuccess": false, "editPermissionsLoading": false, "editPermissionsLoadFailed": false, "currentMemberUuid": "", "currentMemberName": "", "currentMemberRoles": [], "currentMemberRelationshipType": "", "currentMemberRelationshipTypes": [], "currentMemberDescription": "", "editPermissionsLoadedUuid": "", "editPermissionsStagedDescription": "", "editPermissionsStagedRoles": [], "editPermissionsStagedRelationshipType": "", "editPermissionsStagedRelationshipTypes": [], "editPermissionsStagedLoadFailed": false, "removeMemberModalOpen": false, "removeMemberSubmitting": false, "removeMemberSuccess": false, "currentRemoveMemberUuid": "", "currentRemoveMemberName": "", "currentRemoveMemberEmail": "", "currentRemoveMemberConnectionId": "", "currentRemoveMemberPersonMembershipId": ""}'
     data-effect="
         if ($editPermissionsLoadedUuid !== '' && $editPermissionsLoadedUuid === $currentMemberUuid) {
@@ -633,7 +638,7 @@ $no_members_message = __('No members found.', 'wicket-acc');
                     <p class="wt_font-bold wt_mb-3"><?php esc_html_e('Additional Relationship Types', 'wicket-acc'); ?></p>
                     <div class="wt_space-y-2">
                         <?php foreach ($relationship_types as $type_key => $type_label): ?>
-                            <?php // Member slugs from the reader are normalized; a raw config key would never match and the next save would end that relationship.?>
+                            <?php // Member slugs from the reader are normalized; a raw config key would never match and the next save would end that relationship. ?>
                             <?php $type_slug = OrgHelpers\RelationshipHelper::normalize_relationship_type((string) $type_key); ?>
                             <div class="wt_flex wt_items-center wt_gap-2">
                                 <label class="wt_flex wt_items-center wt_gap-2 wt_cursor-pointer">

@@ -928,12 +928,12 @@ class MembershipRosterReader
             $result = $this->prepareMembersResult(
                 $filtered_response,
                 [
-                    'org_uuid'        => $orgUuid,
-                    'membership_uuid' => $membershipUuid,
-                    'page'            => 1,
-                    'size'            => 1,
-                    'query'                   => '',
-                    'lazy'                    => false,
+                    'org_uuid'                 => $orgUuid,
+                    'membership_uuid'          => $membershipUuid,
+                    'page'                     => 1,
+                    'size'                     => 1,
+                    'query'                    => '',
+                    'lazy'                     => false,
                     'fail_on_connection_error' => true,
                 ]
             );
@@ -1043,6 +1043,7 @@ class MembershipRosterReader
 
         // Pre-fetch connections and roles for all unique people to avoid N+1 calls inside the loop.
         $connectionsByPerson = [];
+        $connectionPrefetchFailures = [];
         $rolesByPerson = [];
         if (!$isLazy && !empty($rawMembers) && !empty($orgUuid) && function_exists('wicket_api_client')) {
             $uniquePersonIds = [];
@@ -1080,8 +1081,11 @@ class MembershipRosterReader
                             } else {
                                 $connectionsByPerson[$personId] = [];
                             }
+                        } else {
+                            $connectionPrefetchFailures[$personId] = true;
                         }
                     } catch (\Throwable $e) {
+                        $connectionPrefetchFailures[$personId] = true;
                         $logger->warning('Failed to pre-fetch connections', ['person_id' => $personId, 'error' => $e->getMessage()]);
                     }
 
@@ -1226,10 +1230,14 @@ class MembershipRosterReader
             $personConnectionIds = []; // Store all connection IDs for this organization
             if ($personUuid && !$isLazy) {
                 $connectionLookupFailed = false;
+                $prefetchFailed = isset($connectionPrefetchFailures[$personUuid]);
                 try {
                     // Use pre-fetched data if available, fallback for safety
                     if (isset($connectionsByPerson[$personUuid])) {
                         $connectionsData = $connectionsByPerson[$personUuid];
+                    } elseif ($failOnConnectionError && $prefetchFailed) {
+                        $connectionLookupFailed = true;
+                        $connectionsData = [];
                     } else {
                         $connections = $this->connectionService()->getPersonConnectionsById($personUuid);
                         if ($connections === false) {

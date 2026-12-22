@@ -470,7 +470,7 @@ final class OrgManConfig
                     'enabled' => true,
                     'duration' => 5 * 60,
                     'search_clear_cache_duration' => 1 * 60 * 60,
-                    'cache_salt' => '202610131800',
+                    'cache_salt' => '202612221530',
                 ],
             ],
             'removal' => [
