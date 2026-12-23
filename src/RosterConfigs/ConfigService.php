@@ -18,6 +18,9 @@ defined('ABSPATH') || exit;
  * fail closed. Archive, unpublish, and delete refuse while the config is in use
  * (bindings plus block references).
  *
+ * Also owns the org and group bindings: each bound UUID points at one
+ * published config, and rebinding replaces the row in place.
+ *
  * @see atlas://plans/feature-roster-manager-block.md
  */
 final class ConfigService
@@ -368,6 +371,78 @@ final class ConfigService
     }
 
     /**
+     * Bind an org to a published config. Replaces an existing binding.
+     *
+     * @return array|WP_Error The stored binding row, or an error.
+     */
+    public function bindOrg(string $orgUuid, int $configId): array|WP_Error
+    {
+        return $this->bind('org_uuid', $orgUuid, $configId);
+    }
+
+    /**
+     * Bind a group to a published config. Replaces an existing binding.
+     *
+     * @return array|WP_Error The stored binding row, or an error.
+     */
+    public function bindGroup(string $groupUuid, int $configId): array|WP_Error
+    {
+        return $this->bind('group_uuid', $groupUuid, $configId);
+    }
+
+    /**
+     * Remove an org binding. A missing binding is a no-op.
+     */
+    public function unbindOrg(string $orgUuid): bool|WP_Error
+    {
+        return $this->unbind('org_uuid', $orgUuid);
+    }
+
+    /**
+     * Remove a group binding. A missing binding is a no-op.
+     */
+    public function unbindGroup(string $groupUuid): bool|WP_Error
+    {
+        return $this->unbind('group_uuid', $groupUuid);
+    }
+
+    /**
+     * Fetch the binding for an org, or null when unbound.
+     */
+    public function bindingForOrg(string $orgUuid): ?array
+    {
+        return $this->bindingBy('org_uuid', $orgUuid);
+    }
+
+    /**
+     * Fetch the binding for a group, or null when unbound.
+     */
+    public function bindingForGroup(string $groupUuid): ?array
+    {
+        return $this->bindingBy('group_uuid', $groupUuid);
+    }
+
+    /**
+     * List every org and group binding that points at one config.
+     *
+     * @return array[]
+     */
+    public function bindingsForConfig(int $configId): array
+    {
+        global $wpdb;
+
+        $rows = $wpdb->get_results(
+            $wpdb->prepare(
+                'SELECT * FROM ' . $this->bindingsTable() . ' WHERE config_id = %d ORDER BY id ASC',
+                $configId,
+            ),
+            ARRAY_A,
+        );
+
+        return array_map([$this, 'decodeBindingRow'], $rows ?: []);
+    }
+
+    /**
      * Apply one named status transition, refusing anything off the FSM.
      */
     private function transition(int $id, string $action): array|WP_Error
@@ -455,6 +530,168 @@ final class ConfigService
     }
 
     /**
+     * Write one binding row. Column is a private whitelist, never request input.
+     *
+     * @return array|WP_Error
+     */
+    private function bind(string $column, string $uuid, int $configId): array|WP_Error
+    {
+        $uuid = $this->normalizeUuid($uuid);
+
+        if ($uuid === null) {
+            return new WP_Error(
+                'roster_binding_invalid_uuid',
+                __('A valid UUID is required.', 'wicket-acc'),
+            );
+        }
+
+        $config = $this->get($configId);
+
+        if ($config === null) {
+            return new WP_Error(
+                'roster_config_not_found',
+                __('Config not found.', 'wicket-acc'),
+            );
+        }
+
+        if ($config['status'] !== self::STATUS_PUBLISHED) {
+            return new WP_Error(
+                'roster_config_not_published',
+                __('Only a published config can be bound.', 'wicket-acc'),
+            );
+        }
+
+        global $wpdb;
+
+        $table = $this->bindingsTable();
+        $now = current_time('mysql', true);
+        $existing = $this->bindingBy($column, $uuid);
+
+        if ($existing !== null) {
+            if ($existing['config_id'] === $configId) {
+                return $existing;
+            }
+
+            $updated = $wpdb->update(
+                $table,
+                ['config_id' => $configId, 'updated_at' => $now],
+                ['id' => $existing['id']],
+                ['%d', '%s'],
+                ['%d'],
+            );
+
+            if ($updated === false) {
+                return new WP_Error(
+                    'roster_binding_save_failed',
+                    __('The binding could not be stored.', 'wicket-acc'),
+                );
+            }
+
+            return $this->bindingBy($column, $uuid) ?? new WP_Error(
+                'roster_binding_save_failed',
+                __('The binding could not be read back.', 'wicket-acc'),
+            );
+        }
+
+        $inserted = $wpdb->insert(
+            $table,
+            [
+                'config_id' => $configId,
+                $column => $uuid,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ],
+            ['%d', '%s', '%s', '%s'],
+        );
+
+        if ($inserted === false) {
+            return new WP_Error(
+                'roster_binding_save_failed',
+                __('The binding could not be stored.', 'wicket-acc'),
+            );
+        }
+
+        return $this->bindingBy($column, $uuid) ?? new WP_Error(
+            'roster_binding_save_failed',
+            __('The binding could not be read back.', 'wicket-acc'),
+        );
+    }
+
+    /**
+     * @return bool|WP_Error
+     */
+    private function unbind(string $column, string $uuid): bool|WP_Error
+    {
+        $uuid = $this->normalizeUuid($uuid);
+
+        if ($uuid === null) {
+            return new WP_Error(
+                'roster_binding_invalid_uuid',
+                __('A valid UUID is required.', 'wicket-acc'),
+            );
+        }
+
+        global $wpdb;
+
+        $deleted = $wpdb->delete($this->bindingsTable(), [$column => $uuid], ['%s']);
+
+        if ($deleted === false) {
+            return new WP_Error(
+                'roster_binding_delete_failed',
+                __('The binding could not be removed.', 'wicket-acc'),
+            );
+        }
+
+        return true;
+    }
+
+    /**
+     * @return array|null
+     */
+    private function bindingBy(string $column, string $uuid): ?array
+    {
+        $uuid = $this->normalizeUuid($uuid);
+
+        if ($uuid === null) {
+            return null;
+        }
+
+        global $wpdb;
+
+        $row = $wpdb->get_row(
+            $wpdb->prepare(
+                'SELECT * FROM ' . $this->bindingsTable() . " WHERE {$column} = %s",
+                $uuid,
+            ),
+            ARRAY_A,
+        );
+
+        return $row === null ? null : $this->decodeBindingRow($row);
+    }
+
+    private function normalizeUuid(string $uuid): ?string
+    {
+        $uuid = strtolower(trim($uuid));
+
+        if (strlen($uuid) > 64
+            || preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-5][0-9a-f]{3}-[089ab][0-9a-f]{3}-[0-9a-f]{12}$/', $uuid) !== 1) {
+            return null;
+        }
+
+        return $uuid;
+    }
+
+    private function decodeBindingRow(array $row): array
+    {
+        $row['id'] = (int) $row['id'];
+        $row['config_id'] = (int) $row['config_id'];
+        $row['org_uuid'] = $row['org_uuid'] !== null ? (string) $row['org_uuid'] : null;
+        $row['group_uuid'] = $row['group_uuid'] !== null ? (string) $row['group_uuid'] : null;
+
+        return $row;
+    }
+
+    /**
      * Settings fields must be arrays (or null) so they always round-trip as
      * JSON objects/arrays, never scalars or serialized surprises.
      */
@@ -504,5 +741,12 @@ final class ConfigService
         global $wpdb;
 
         return $wpdb->prefix . Migrator::CONFIGS_TABLE;
+    }
+
+    private function bindingsTable(): string
+    {
+        global $wpdb;
+
+        return $wpdb->prefix . Migrator::BINDINGS_TABLE;
     }
 }
