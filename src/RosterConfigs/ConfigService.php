@@ -407,17 +407,21 @@ final class ConfigService
     }
 
     /**
-     * Fetch the binding for an org, or null when unbound.
+     * Fetch the binding for an org. Null means unbound, including an invalid UUID.
+     *
+     * @return array|WP_Error|null A WP_Error means the lookup itself failed.
      */
-    public function bindingForOrg(string $orgUuid): ?array
+    public function bindingForOrg(string $orgUuid): array|WP_Error|null
     {
         return $this->bindingBy('org_uuid', $orgUuid);
     }
 
     /**
-     * Fetch the binding for a group, or null when unbound.
+     * Fetch the binding for a group. Null means unbound, including an invalid UUID.
+     *
+     * @return array|WP_Error|null A WP_Error means the lookup itself failed.
      */
-    public function bindingForGroup(string $groupUuid): ?array
+    public function bindingForGroup(string $groupUuid): array|WP_Error|null
     {
         return $this->bindingBy('group_uuid', $groupUuid);
     }
@@ -425,12 +429,17 @@ final class ConfigService
     /**
      * List every org and group binding that points at one config.
      *
-     * @return array[]
+     * @return array[]|WP_Error
      */
-    public function bindingsForConfig(int $configId): array
+    public function bindingsForConfig(int $configId): array|WP_Error
     {
+        if (!$this->bindingsTableAvailable()) {
+            return $this->lookupFailed();
+        }
+
         global $wpdb;
 
+        $wpdb->last_error = '';
         $rows = $wpdb->get_results(
             $wpdb->prepare(
                 'SELECT * FROM ' . $this->bindingsTable() . ' WHERE config_id = %d ORDER BY id ASC',
@@ -438,6 +447,10 @@ final class ConfigService
             ),
             ARRAY_A,
         );
+
+        if ($wpdb->last_error !== '') {
+            return $this->lookupFailed();
+        }
 
         return array_map([$this, 'decodeBindingRow'], $rows ?: []);
     }
@@ -539,10 +552,7 @@ final class ConfigService
         $uuid = $this->normalizeUuid($uuid);
 
         if ($uuid === null) {
-            return new WP_Error(
-                'roster_binding_invalid_uuid',
-                __('A valid UUID is required.', 'wicket-acc'),
-            );
+            return $this->invalidUuid();
         }
 
         $config = $this->get($configId);
@@ -555,10 +565,7 @@ final class ConfigService
         }
 
         if ($config['status'] !== self::STATUS_PUBLISHED) {
-            return new WP_Error(
-                'roster_config_not_published',
-                __('Only a published config can be bound.', 'wicket-acc'),
-            );
+            return $this->notPublished();
         }
 
         global $wpdb;
@@ -566,6 +573,10 @@ final class ConfigService
         $table = $this->bindingsTable();
         $now = current_time('mysql', true);
         $existing = $this->bindingBy($column, $uuid);
+
+        if ($existing instanceof WP_Error) {
+            return $existing;
+        }
 
         if ($existing !== null) {
             if ($existing['config_id'] === $configId) {
@@ -581,16 +592,10 @@ final class ConfigService
             );
 
             if ($updated === false) {
-                return new WP_Error(
-                    'roster_binding_save_failed',
-                    __('The binding could not be stored.', 'wicket-acc'),
-                );
+                return $this->saveFailed();
             }
 
-            return $this->bindingBy($column, $uuid) ?? new WP_Error(
-                'roster_binding_save_failed',
-                __('The binding could not be read back.', 'wicket-acc'),
-            );
+            return $this->settleBinding($column, $uuid, $configId, $existing, 0);
         }
 
         $inserted = $wpdb->insert(
@@ -605,16 +610,94 @@ final class ConfigService
         );
 
         if ($inserted === false) {
-            return new WP_Error(
-                'roster_binding_save_failed',
-                __('The binding could not be stored.', 'wicket-acc'),
+            // A concurrent first bind can win the unique key; adopt its row.
+            $raced = $this->bindingBy($column, $uuid);
+
+            if ($raced instanceof WP_Error) {
+                return $raced;
+            }
+
+            if ($raced === null) {
+                return $this->saveFailed();
+            }
+
+            if ($raced['config_id'] === $configId) {
+                return $raced;
+            }
+
+            $updated = $wpdb->update(
+                $table,
+                ['config_id' => $configId, 'updated_at' => $now],
+                ['id' => $raced['id']],
+                ['%d', '%s'],
+                ['%d'],
             );
+
+            if ($updated === false) {
+                return $this->saveFailed();
+            }
+
+            return $this->settleBinding($column, $uuid, $configId, $raced, 0);
         }
 
-        return $this->bindingBy($column, $uuid) ?? new WP_Error(
-            'roster_binding_save_failed',
-            __('The binding could not be read back.', 'wicket-acc'),
-        );
+        return $this->settleBinding($column, $uuid, $configId, null, (int) $wpdb->insert_id);
+    }
+
+    /**
+     * Re-read the written row and its config. A concurrent unpublish can flip
+     * the status between the pre-check and the write, so the write is undone
+     * when the config is no longer published.
+     *
+     * @param array|null $previous Prior binding row, or null for a fresh insert.
+     * @return array|WP_Error
+     */
+    private function settleBinding(string $column, string $uuid, int $configId, ?array $previous, int $insertedId): array|WP_Error
+    {
+        global $wpdb;
+
+        $row = $this->bindingBy($column, $uuid);
+        $config = $this->get($configId);
+
+        if ($row instanceof WP_Error) {
+            $this->rollbackBinding($previous, $insertedId);
+
+            return $row;
+        }
+
+        if ($row === null) {
+            return $this->saveFailed();
+        }
+
+        if ($config !== null && $config['status'] === self::STATUS_PUBLISHED) {
+            return $row;
+        }
+
+        $this->rollbackBinding($previous, $insertedId);
+
+        return $this->notPublished();
+    }
+
+    private function rollbackBinding(?array $previous, int $insertedId): void
+    {
+        global $wpdb;
+
+        $table = $this->bindingsTable();
+
+        if ($previous !== null) {
+            $wpdb->update(
+                $table,
+                ['config_id' => $previous['config_id'], 'updated_at' => $previous['updated_at']],
+                ['id' => $previous['id']],
+                ['%d', '%s'],
+                ['%d'],
+            );
+
+            return;
+        }
+
+        if ($insertedId > 0) {
+            $wpdb->delete($table, ['id' => $insertedId], ['%d']);
+        }
     }
 
     /**
@@ -625,10 +708,7 @@ final class ConfigService
         $uuid = $this->normalizeUuid($uuid);
 
         if ($uuid === null) {
-            return new WP_Error(
-                'roster_binding_invalid_uuid',
-                __('A valid UUID is required.', 'wicket-acc'),
-            );
+            return $this->invalidUuid();
         }
 
         global $wpdb;
@@ -646,9 +726,9 @@ final class ConfigService
     }
 
     /**
-     * @return array|null
+     * @return array|WP_Error|null Null means unbound or an invalid UUID.
      */
-    private function bindingBy(string $column, string $uuid): ?array
+    private function bindingBy(string $column, string $uuid): array|WP_Error|null
     {
         $uuid = $this->normalizeUuid($uuid);
 
@@ -656,8 +736,13 @@ final class ConfigService
             return null;
         }
 
+        if (!$this->bindingsTableAvailable()) {
+            return $this->lookupFailed();
+        }
+
         global $wpdb;
 
+        $wpdb->last_error = '';
         $row = $wpdb->get_row(
             $wpdb->prepare(
                 'SELECT * FROM ' . $this->bindingsTable() . " WHERE {$column} = %s",
@@ -666,19 +751,67 @@ final class ConfigService
             ARRAY_A,
         );
 
+        if ($wpdb->last_error !== '') {
+            return $this->lookupFailed();
+        }
+
         return $row === null ? null : $this->decodeBindingRow($row);
+    }
+
+    private function bindingsTableAvailable(): bool
+    {
+        global $wpdb;
+
+        $table = $this->bindingsTable();
+        $wpdb->last_error = '';
+        $found = $wpdb->get_var(
+            $wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table))
+        );
+
+        return $wpdb->last_error === '' && $found === $table;
     }
 
     private function normalizeUuid(string $uuid): ?string
     {
         $uuid = strtolower(trim($uuid));
 
-        if (strlen($uuid) > 64
-            || preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-5][0-9a-f]{3}-[089ab][0-9a-f]{3}-[0-9a-f]{12}$/', $uuid) !== 1) {
+        if ($uuid === '00000000-0000-0000-0000-000000000000' || !wp_is_uuid($uuid)) {
             return null;
         }
 
         return $uuid;
+    }
+
+    private function invalidUuid(): WP_Error
+    {
+        return new WP_Error(
+            'roster_binding_invalid_uuid',
+            __('A valid UUID is required.', 'wicket-acc'),
+        );
+    }
+
+    private function notPublished(): WP_Error
+    {
+        return new WP_Error(
+            'roster_config_not_published',
+            __('Only a published config can be bound.', 'wicket-acc'),
+        );
+    }
+
+    private function saveFailed(): WP_Error
+    {
+        return new WP_Error(
+            'roster_binding_save_failed',
+            __('The binding could not be stored.', 'wicket-acc'),
+        );
+    }
+
+    private function lookupFailed(): WP_Error
+    {
+        return new WP_Error(
+            'roster_binding_lookup_failed',
+            __('The binding could not be read.', 'wicket-acc'),
+        );
     }
 
     private function decodeBindingRow(array $row): array
