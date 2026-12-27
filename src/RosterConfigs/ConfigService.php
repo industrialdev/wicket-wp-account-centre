@@ -33,6 +33,7 @@ final class ConfigService
     public const TYPE_DIRECT_ASSIGNMENT = 'direct_assignment';
     public const TYPE_GROUPS = 'groups';
     public const TYPE_RELATIONSHIP = 'relationship';
+    public const TYPE_MEMBERSHIP_CYCLE = 'membership_cycle';
 
     /**
      * Named transitions: action => [from status => to status].
@@ -47,13 +48,16 @@ final class ConfigService
     /**
      * Roster types a config may declare. `relationship` mirrors the AORM
      * setting value so the M1 T4 key map can migrate 1:1; `cascading` is the
-     * prototype name for connection-plus-seat behavior.
+     * prototype name for connection-plus-seat behavior; `membership_cycle`
+     * is a first-class type (plan open question 7) with no AORM option
+     * counterpart.
      */
     private const TYPES = [
         self::TYPE_CASCADING,
         self::TYPE_DIRECT_ASSIGNMENT,
         self::TYPE_GROUPS,
         self::TYPE_RELATIONSHIP,
+        self::TYPE_MEMBERSHIP_CYCLE,
     ];
 
     /**

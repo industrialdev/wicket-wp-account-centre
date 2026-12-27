@@ -118,6 +118,80 @@ final class AdminMenu
         <p class="description">
             <?php esc_html_e('The configuration editor ships with the next release of this screen.', 'wicket-acc'); ?>
         </p>
+        <?php $this->renderMigrationPanel(); ?>
+        <?php
+    }
+
+    /**
+     * Manual AORM settings migration panel (plan M1 T4). The trigger stays
+     * manual on purpose so the team can review the key map before any site
+     * migrates.
+     */
+    private function renderMigrationPanel(): void
+    {
+        $migration = new SettingsMigration();
+        $report = $migration->report();
+
+        if (isset($_GET['roster_migration'])) {
+            $status = sanitize_key((string) $_GET['roster_migration']);
+            $code = isset($_GET['roster_migration_code']) ? sanitize_key((string) $_GET['roster_migration_code']) : '';
+            if ($status === 'done') {
+                echo '<div class="notice notice-success"><p>' . esc_html__('Settings migration complete.', 'wicket-acc') . '</p></div>';
+            } elseif ($status === 'error') {
+                echo '<div class="notice notice-error"><p>' . esc_html(sprintf(
+                    /* translators: %s: error code. */
+                    __('Settings migration failed: %s', 'wicket-acc'),
+                    $code !== '' ? $code : __('unknown error', 'wicket-acc'),
+                )) . '</p></div>';
+            }
+        }
+        ?>
+        <hr />
+        <h2><?php esc_html_e('AORM settings migration', 'wicket-acc'); ?></h2>
+        <?php if ($migration->isDone() && is_array($report)) : ?>
+            <p>
+                <?php echo esc_html(sprintf(
+                    /* translators: 1: config id, 2: timestamp. */
+                    __('Migration already ran. Config #%1$d was created at %2$s UTC.', 'wicket-acc'),
+                    (int) $report['config_id'],
+                    (string) ($report['migrated_at'] ?? ''),
+                )); ?>
+            </p>
+            <?php if (!empty($report['warnings']) && is_array($report['warnings'])) : ?>
+                <div class="notice notice-warning"><p><?php esc_html_e('Run warnings:', 'wicket-acc'); ?></p><ul>
+                    <?php foreach ($report['warnings'] as $warning) : ?>
+                        <li><?php echo esc_html((string) $warning); ?></li>
+                    <?php endforeach; ?>
+                </ul></div>
+            <?php endif; ?>
+        <?php else : ?>
+            <p><?php esc_html_e('Creates one published roster configuration from the AORM global settings. AORM settings stay untouched and the legacy read path keeps working. Runs once; the trigger is manual so you can review the key map first.', 'wicket-acc'); ?></p>
+            <table class="widefat striped">
+                <thead>
+                    <tr>
+                        <th><?php esc_html_e('AORM key', 'wicket-acc'); ?></th>
+                        <th><?php esc_html_e('Destination', 'wicket-acc'); ?></th>
+                        <th><?php esc_html_e('Current / default value', 'wicket-acc'); ?></th>
+                        <th><?php esc_html_e('Decision', 'wicket-acc'); ?></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($migration->preview() as $row) : ?>
+                        <tr>
+                            <td><code><?php echo esc_html($row['key']); ?></code></td>
+                            <td><code><?php echo esc_html($row['destination']); ?></code></td>
+                            <td><code><?php echo esc_html(wp_json_encode($row['value'])); ?></code></td>
+                            <td><?php echo esc_html($row['decision']); ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+            <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                <input type="hidden" name="action" value="<?php echo esc_attr(SettingsMigration::ADMIN_ACTION); ?>" />
+                <?php wp_nonce_field(SettingsMigration::NONCE_ACTION); ?>
+                <?php submit_button(__('Run settings migration', 'wicket-acc'), 'secondary'); ?>
+            </form>
+        <?php endif; ?>
         <?php
     }
 }
