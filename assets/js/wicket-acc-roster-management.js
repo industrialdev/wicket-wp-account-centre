@@ -26,7 +26,7 @@
 		}
 	}
 
-	function buildCard(member, config, strings, index) {
+	function buildCard(member, config, strings, index, actions) {
 		var fields = Array.isArray(config.settings.card_fields) ? config.settings.card_fields : [];
 		var expandedByDefault = config.settings.card_default_state === 'expanded';
 		var fieldLabels = (strings && strings.fields) || {};
@@ -81,6 +81,39 @@
 
 			card.appendChild(toggle);
 			card.appendChild(details);
+		}
+
+		if (actions) {
+			var actionsEl = document.createElement('div');
+			actionsEl.className = 'wicket-acc-roster__card-actions';
+
+			if (actions.edit) {
+				var editBtn = document.createElement('button');
+				editBtn.type = 'button';
+				editBtn.className = 'wicket-acc-roster__button wicket-acc-roster__edit-btn';
+				editBtn.textContent = strings.edit_member || 'Edit';
+				editBtn.setAttribute('aria-label', (strings.edit_member || 'Edit') + ': ' + memberName);
+				editBtn.addEventListener('click', function () {
+					actions.edit(member);
+				});
+				actionsEl.appendChild(editBtn);
+			}
+
+			if (actions.remove) {
+				var removeBtn = document.createElement('button');
+				removeBtn.type = 'button';
+				removeBtn.className = 'wicket-acc-roster__button wicket-acc-roster__remove-btn';
+				removeBtn.textContent = strings.remove_member || 'Remove';
+				removeBtn.setAttribute('aria-label', (strings.remove_member || 'Remove') + ': ' + memberName);
+				removeBtn.addEventListener('click', function () {
+					actions.remove(member);
+				});
+				actionsEl.appendChild(removeBtn);
+			}
+
+			if (actionsEl.childNodes.length) {
+				card.appendChild(actionsEl);
+			}
 		}
 
 		return card;
@@ -216,7 +249,7 @@
 
 			list.innerHTML = '';
 			(data.members || []).forEach(function (member, index) {
-				list.appendChild(buildCard(member, config, strings, index));
+				list.appendChild(buildCard(member, config, strings, index, cardActions));
 			});
 
 			var isEmpty = !!states.empty;
@@ -296,6 +329,344 @@
 				}
 			});
 		}
+
+		var cfg = config.config || {};
+		var blockId = config.block_id || '';
+		var selectedPersonUuid = '';
+		var editingUuid = '';
+		var removingUuid = '';
+
+		function baseParams() {
+			var option = selector.options[selector.selectedIndex];
+			if (!option) {
+				return null;
+			}
+
+			return {
+				config_id: String(config.config_id),
+				org_uuid: option.value,
+				settings: JSON.stringify(config.settings),
+				settings_token: option.getAttribute('data-token') || ''
+			};
+		}
+
+		function apiCall(method, path, params) {
+			if (!window.wp || typeof window.wp.apiFetch !== 'function') {
+				return Promise.reject(new Error(strings.action_error || 'Unavailable'));
+			}
+
+			if (method === 'GET' || method === 'DELETE') {
+				// DELETE rides the query string: proxies and WAFs often strip
+				// DELETE bodies.
+				var query = new URLSearchParams(params || {});
+				return window.wp.apiFetch({ path: path + '?' + query.toString(), method: method });
+			}
+
+			return window.wp.apiFetch({ path: path, method: method, data: params || {} });
+		}
+
+		function apiError(err) {
+			if (err && typeof err.message === 'string' && err.message !== '') {
+				return err.message;
+			}
+			return strings.action_error || '';
+		}
+
+		function dialog(id) {
+			return document.getElementById(id);
+		}
+
+		function modalError(dialogEl, text) {
+			var el = dialogEl ? dialogEl.querySelector('[data-roster-modal-error]') : null;
+			if (el) {
+				el.textContent = text || '';
+				el.hidden = !text;
+			}
+		}
+
+		function closeDialogs() {
+			root.querySelectorAll('dialog[open]').forEach(function (d) {
+				d.close();
+			});
+		}
+
+		root.addEventListener('click', function (event) {
+			var cancel = event.target.closest('[data-roster-modal-cancel]');
+			if (cancel) {
+				closeDialogs();
+			}
+		});
+
+		function openAdd() {
+			var dlg = dialog(blockId + '-add');
+			if (!dlg) {
+				return;
+			}
+			selectedPersonUuid = '';
+			modalError(dlg, '');
+			var results = dlg.querySelector('[data-roster-search-results]');
+			if (results) {
+				results.innerHTML = '';
+			}
+			dlg.querySelectorAll('input[type="text"], input[type="email"], input[type="search"]').forEach(function (input) {
+				input.value = '';
+			});
+			dlg.querySelectorAll('input[type="checkbox"]').forEach(function (cb) {
+				cb.checked = false;
+			});
+			dlg.querySelectorAll('select').forEach(function (sel) {
+				sel.selectedIndex = 0;
+			});
+			dlg.showModal();
+		}
+
+		function bindAddSubmitGuard(button, busyText) {
+			if (!button) {
+				return null;
+			}
+			var original = button.textContent;
+			return {
+				start: function () {
+					button.disabled = true;
+					button.textContent = busyText || original;
+				},
+				stop: function () {
+					button.disabled = false;
+					button.textContent = original;
+				}
+			};
+		}
+
+		var addBtn = root.querySelector('[data-roster-add]');
+		if (addBtn) {
+			addBtn.addEventListener('click', openAdd);
+		}
+
+		var addDlg = dialog(blockId + '-add');
+		if (addDlg) {
+			['first_name', 'last_name', 'email'].forEach(function (field) {
+				var input = addDlg.querySelector('input[name="' + field + '"]');
+				if (input) {
+					input.addEventListener('input', function () {
+						selectedPersonUuid = '';
+					});
+				}
+			});
+		}
+
+		var searchTimer = null;
+		var searchSeq = 0;
+		var modalSearch = root.querySelector('.wicket-acc-roster__modal-search');
+		if (modalSearch) {
+			modalSearch.addEventListener('input', function () {
+				var term = modalSearch.value.trim();
+				var dlg = dialog(blockId + '-add');
+				var results = dlg ? dlg.querySelector('[data-roster-search-results]') : null;
+				if (!results) {
+					return;
+				}
+				window.clearTimeout(searchTimer);
+				if (term.length < 2) {
+					results.innerHTML = '';
+					return;
+				}
+				searchTimer = window.setTimeout(function () {
+					var base = baseParams();
+					if (!base) {
+						return;
+					}
+					var seq = ++searchSeq;
+					var params = Object.assign({}, base, { q: term });
+					apiCall('GET', '/wicket-acc/v1/roster-management/search', params)
+						.then(function (data) {
+							if (seq !== searchSeq) {
+								return;
+							}
+							results.innerHTML = '';
+							var list = (data && data.results) || [];
+							if (!list.length) {
+								var none = document.createElement('li');
+								none.textContent = strings.search_no_results || '';
+								results.appendChild(none);
+								return;
+							}
+							list.forEach(function (item) {
+								var li = document.createElement('li');
+								var btn = document.createElement('button');
+								btn.type = 'button';
+								btn.className = 'wicket-acc-roster__button wicket-acc-roster__search-result';
+								btn.textContent = (item.full_name || '') + (item.email ? ' — ' + item.email : '');
+								btn.addEventListener('click', function () {
+									selectedPersonUuid = item.person_uuid || '';
+									var names = (item.full_name || '').split(' ');
+									var first = dlg.querySelector('input[name="first_name"]');
+									var last = dlg.querySelector('input[name="last_name"]');
+									var email = dlg.querySelector('input[name="email"]');
+									if (first) {
+										first.value = names.shift() || '';
+									}
+									if (last) {
+										last.value = names.join(' ');
+									}
+									if (email) {
+										email.value = item.email || '';
+									}
+								});
+								li.appendChild(btn);
+								results.appendChild(li);
+							});
+						})
+						.catch(function (err) {
+							modalError(dlg, apiError(err));
+						});
+				}, 300);
+			});
+		}
+
+		var addSubmit = root.querySelector('[data-roster-add-submit]');
+		var addSubmitGuard = bindAddSubmitGuard(addSubmit, strings.saving || '');
+		if (addSubmit) {
+			addSubmit.addEventListener('click', function () {
+				var dlg = dialog(blockId + '-add');
+				var base = baseParams();
+				if (!dlg || !base) {
+					return;
+				}
+				modalError(dlg, '');
+				var roles = [];
+				dlg.querySelectorAll('input[name="roles[]"]:checked').forEach(function (cb) {
+					roles.push(cb.value);
+				});
+				var payload = Object.assign({}, base, {
+					person_uuid: selectedPersonUuid,
+					first_name: (dlg.querySelector('input[name="first_name"]') || {}).value || '',
+					last_name: (dlg.querySelector('input[name="last_name"]') || {}).value || '',
+					email: (dlg.querySelector('input[name="email"]') || {}).value || '',
+					roles: roles,
+					relationship_type: (dlg.querySelector('select[name="relationship_type"]') || {}).value || '',
+					start_date: (dlg.querySelector('input[name="start_date"]') || {}).value || '',
+					end_date: (dlg.querySelector('input[name="end_date"]') || {}).value || ''
+				});
+				var guard = addSubmitGuard;
+				guard.start();
+				apiCall('POST', '/wicket-acc/v1/roster-management/members', payload)
+					.then(function () {
+						guard.stop();
+						dlg.close();
+						load();
+					})
+					.catch(function (err) {
+						guard.stop();
+						modalError(dlg, apiError(err));
+					});
+			});
+		}
+
+		function openEdit(member) {
+			var dlg = dialog(blockId + '-edit');
+			if (!dlg) {
+				return;
+			}
+			editingUuid = member.person_uuid || '';
+			modalError(dlg, '');
+			var nameEl = dlg.querySelector('[data-roster-edit-member]');
+			if (nameEl) {
+				nameEl.textContent = member.full_name || member.email || '';
+			}
+			dlg.querySelectorAll('input[name="roles[]"]').forEach(function (cb) {
+				cb.checked = (member.roles || []).indexOf(cb.value) !== -1;
+			});
+			var rel = dlg.querySelector('select[name="relationship_type"]');
+			if (rel) {
+				var slug = (member.relationship_slugs && member.relationship_slugs[0]) || '';
+				rel.value = slug;
+				if (rel.value !== slug) {
+					rel.selectedIndex = 0;
+				}
+			}
+			dlg.showModal();
+		}
+
+		var editSubmit = root.querySelector('[data-roster-edit-submit]');
+		var editSubmitGuard = bindAddSubmitGuard(editSubmit, strings.saving || '');
+		if (editSubmit) {
+			editSubmit.addEventListener('click', function () {
+				var dlg = dialog(blockId + '-edit');
+				var base = baseParams();
+				if (!dlg || !base || !editingUuid) {
+					return;
+				}
+				modalError(dlg, '');
+				var payload = Object.assign({}, base, { person_uuid: editingUuid });
+				var roleBoxes = dlg.querySelectorAll('input[name="roles[]"]');
+				if (roleBoxes.length) {
+					var roles = [];
+					dlg.querySelectorAll('input[name="roles[]"]:checked').forEach(function (cb) {
+						roles.push(cb.value);
+					});
+					payload.roles = roles;
+				}
+				var rel = dlg.querySelector('select[name="relationship_type"]');
+				if (rel) {
+					payload.relationship_type = rel.value || '';
+				}
+				editSubmitGuard.start();
+				apiCall('PATCH', '/wicket-acc/v1/roster-management/members/' + encodeURIComponent(editingUuid), payload)
+					.then(function () {
+						editSubmitGuard.stop();
+						dlg.close();
+						load();
+					})
+					.catch(function (err) {
+						editSubmitGuard.stop();
+						modalError(dlg, apiError(err));
+					});
+			});
+		}
+
+		function openRemove(member) {
+			var dlg = dialog(blockId + '-remove');
+			if (!dlg) {
+				return;
+			}
+			removingUuid = member.person_uuid || '';
+			modalError(dlg, '');
+			var nameEl = dlg.querySelector('[data-roster-remove-member]');
+			if (nameEl) {
+				nameEl.textContent = member.full_name || member.email || '';
+			}
+			dlg.showModal();
+		}
+
+		var removeSubmit = root.querySelector('[data-roster-remove-submit]');
+		var removeSubmitGuard = bindAddSubmitGuard(removeSubmit, strings.saving || '');
+		if (removeSubmit) {
+			removeSubmit.addEventListener('click', function () {
+				var dlg = dialog(blockId + '-remove');
+				var base = baseParams();
+				if (!dlg || !base || !removingUuid) {
+					return;
+				}
+				modalError(dlg, '');
+				var payload = Object.assign({}, base, { person_uuid: removingUuid });
+				removeSubmitGuard.start();
+				apiCall('DELETE', '/wicket-acc/v1/roster-management/members/' + encodeURIComponent(removingUuid), payload)
+					.then(function () {
+						removeSubmitGuard.stop();
+						dlg.close();
+						load();
+					})
+					.catch(function (err) {
+						removeSubmitGuard.stop();
+						modalError(dlg, apiError(err));
+					});
+			});
+		}
+
+		var cardActions = {
+			edit: cfg.can_edit ? openEdit : null,
+			remove: cfg.allow_remove ? openRemove : null
+		};
 
 		load();
 	}

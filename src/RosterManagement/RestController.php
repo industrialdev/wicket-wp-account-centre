@@ -30,12 +30,18 @@ final class RestController
     public const STATE_ROUTE = '/roster-management/state';
 
     /**
-     * Per-user state window (max requests => window seconds).
+     * Per-user request windows (max requests => window seconds).
      */
     private const RATE_STATE = [120 => 60];
+    private const RATE_SEARCH = [60 => 60];
+    private const RATE_MUTATE = [20 => 600];
 
-    public function __construct(private ?StateService $service = null)
-    {
+    private const MEMBER_ROUTE = '/roster-management/members/(?P<uuid>[A-Za-z0-9-]+)';
+
+    public function __construct(
+        private ?StateService $service = null,
+        private ?MutationService $mutations = null,
+    ) {
     }
 
     public function registerRoutes(): void
@@ -53,6 +59,58 @@ final class RestController
                 'q' => ['type' => 'string', 'default' => ''],
             ],
         ], true);
+
+        register_rest_route(self::NAMESPACE_URI, '/roster-management/search', [
+            'methods' => WP_REST_Server::READABLE,
+            'permission_callback' => [$this, 'canRead'],
+            'callback' => [$this, 'handleSearch'],
+            'args' => [
+                'config_id' => ['type' => 'string', 'required' => true],
+                'org_uuid' => ['type' => 'string', 'required' => true],
+                'settings' => ['type' => 'string', 'required' => true],
+                'settings_token' => ['type' => 'string', 'required' => true],
+                'q' => ['type' => 'string', 'required' => true],
+            ],
+        ], true);
+
+        register_rest_route(self::NAMESPACE_URI, '/roster-management/members', [
+            'methods' => WP_REST_Server::CREATABLE,
+            'permission_callback' => [$this, 'canMutate'],
+            'callback' => [$this, 'handleAddMember'],
+            'args' => [
+                'config_id' => ['type' => 'string', 'required' => true],
+                'org_uuid' => ['type' => 'string', 'required' => true],
+                'settings' => ['type' => 'string', 'required' => true],
+                'settings_token' => ['type' => 'string', 'required' => true],
+            ],
+        ], true);
+
+        register_rest_route(self::NAMESPACE_URI, self::MEMBER_ROUTE, [
+            [
+                'methods' => 'PATCH',
+                'permission_callback' => [$this, 'canMutate'],
+                'callback' => [$this, 'handleEditMember'],
+                'args' => [
+                    'uuid' => ['type' => 'string', 'required' => true],
+                    'config_id' => ['type' => 'string', 'required' => true],
+                    'org_uuid' => ['type' => 'string', 'required' => true],
+                    'settings' => ['type' => 'string', 'required' => true],
+                    'settings_token' => ['type' => 'string', 'required' => true],
+                ],
+            ],
+            [
+                'methods' => WP_REST_Server::DELETABLE,
+                'permission_callback' => [$this, 'canMutate'],
+                'callback' => [$this, 'handleRemoveMember'],
+                'args' => [
+                    'uuid' => ['type' => 'string', 'required' => true],
+                    'config_id' => ['type' => 'string', 'required' => true],
+                    'org_uuid' => ['type' => 'string', 'required' => true],
+                    'settings' => ['type' => 'string', 'required' => true],
+                    'settings_token' => ['type' => 'string', 'required' => true],
+                ],
+            ],
+        ], true);
     }
 
     /**
@@ -67,7 +125,134 @@ final class RestController
         return is_user_logged_in() && $this->viewerUuid() !== '';
     }
 
-    public function handleState(WP_REST_Request $request): WP_REST_Response
+    /**
+     * Write permission: read rules plus a closed door while a user-switch
+     * session is active (same guard as the Manage Employer routes).
+     */
+    public function canMutate(): bool
+    {
+        return $this->canRead() && !Access::userSwitching();
+    }
+
+    public function handleSearch(WP_REST_Request $request): WP_REST_Response
+    {
+        $guard = $this->verified($request);
+
+        if ($guard instanceof WP_Error) {
+            return $this->error($guard);
+        }
+
+        $limited = $this->rateLimit('search', self::RATE_SEARCH);
+
+        if ($limited instanceof WP_Error) {
+            return $this->error($limited);
+        }
+
+        $result = $this->mutationService()->search([
+            'viewer_uuid' => $guard['viewer'],
+            'config_id' => $guard['config_id'],
+            'org_uuid' => $guard['org_uuid'],
+            'q' => (string) $request->get_param('q'),
+        ]);
+
+        return $result instanceof WP_Error ? $this->error($result) : $this->ok($result);
+    }
+
+    public function handleAddMember(WP_REST_Request $request): WP_REST_Response
+    {
+        $guard = $this->verified($request);
+
+        if ($guard instanceof WP_Error) {
+            return $this->error($guard);
+        }
+
+        $limited = $this->rateLimit('mutate', self::RATE_MUTATE);
+
+        if ($limited instanceof WP_Error) {
+            return $this->error($limited);
+        }
+
+        $result = $this->mutationService()->addMember([
+            'viewer_uuid' => $guard['viewer'],
+            'config_id' => $guard['config_id'],
+            'org_uuid' => $guard['org_uuid'],
+            'person_uuid' => (string) $request->get_param('person_uuid'),
+            'first_name' => (string) $request->get_param('first_name'),
+            'last_name' => (string) $request->get_param('last_name'),
+            'email' => (string) $request->get_param('email'),
+            'roles' => $request->get_param('roles'),
+            'relationship_type' => (string) $request->get_param('relationship_type'),
+            'start_date' => (string) $request->get_param('start_date'),
+            'end_date' => (string) $request->get_param('end_date'),
+        ]);
+
+        return $result instanceof WP_Error ? $this->error($result) : $this->ok($result);
+    }
+
+    public function handleEditMember(WP_REST_Request $request): WP_REST_Response
+    {
+        $guard = $this->verified($request);
+
+        if ($guard instanceof WP_Error) {
+            return $this->error($guard);
+        }
+
+        $limited = $this->rateLimit('mutate', self::RATE_MUTATE);
+
+        if ($limited instanceof WP_Error) {
+            return $this->error($limited);
+        }
+
+        $payload = [
+            'viewer_uuid' => $guard['viewer'],
+            'config_id' => $guard['config_id'],
+            'org_uuid' => $guard['org_uuid'],
+            'person_uuid' => (string) $request->get_param('uuid'),
+        ];
+
+        if ($request->has_param('roles')) {
+            $payload['roles'] = $request->get_param('roles');
+        }
+
+        if ($request->has_param('relationship_type')) {
+            $payload['relationship_type'] = (string) $request->get_param('relationship_type');
+        }
+
+        $result = $this->mutationService()->editMember($payload);
+
+        return $result instanceof WP_Error ? $this->error($result) : $this->ok($result);
+    }
+
+    public function handleRemoveMember(WP_REST_Request $request): WP_REST_Response
+    {
+        $guard = $this->verified($request);
+
+        if ($guard instanceof WP_Error) {
+            return $this->error($guard);
+        }
+
+        $limited = $this->rateLimit('mutate', self::RATE_MUTATE);
+
+        if ($limited instanceof WP_Error) {
+            return $this->error($limited);
+        }
+
+        $result = $this->mutationService()->removeMember([
+            'viewer_uuid' => $guard['viewer'],
+            'config_id' => $guard['config_id'],
+            'org_uuid' => $guard['org_uuid'],
+            'person_uuid' => (string) $request->get_param('uuid'),
+        ]);
+
+        return $result instanceof WP_Error ? $this->error($result) : $this->ok($result);
+    }
+
+    /**
+     * Decode and verify the signed settings payload shared by every route.
+     *
+     * @return array{viewer: string, config_id: int, org_uuid: string, settings: array<string, mixed>}|WP_Error
+     */
+    private function verified(WP_REST_Request $request): array|WP_Error
     {
         $configIdRaw = trim((string) $request->get_param('config_id'));
         $orgUuid = strtolower(trim((string) $request->get_param('org_uuid')));
@@ -75,20 +260,52 @@ final class RestController
         $token = (string) $request->get_param('settings_token');
 
         if ($configIdRaw === '' || !ctype_digit($configIdRaw)) {
-            return $this->error(new WP_Error('roster_config_invalid', __('A valid roster configuration is required.', 'wicket-acc'), ['status' => 400]));
+            return new WP_Error('roster_config_invalid', __('A valid roster configuration is required.', 'wicket-acc'), ['status' => 400]);
         }
 
         $decoded = json_decode($settingsRaw, true);
 
         if (!is_array($decoded)) {
-            return $this->error(new WP_Error('roster_settings_invalid', __('The settings payload is malformed.', 'wicket-acc'), ['status' => 400]));
+            return new WP_Error('roster_settings_invalid', __('The settings payload is malformed.', 'wicket-acc'), ['status' => 400]);
         }
 
         $resolved = Settings::resolve($decoded);
-        $viewer = (string) $this->viewerUuid();
+        $viewer = $this->viewerUuid();
 
         if (!Settings::verify($token, $resolved, $configIdRaw, $orgUuid, $viewer)) {
-            return $this->error(new WP_Error('roster_settings_unsigned', __('The settings token failed verification.', 'wicket-acc'), ['status' => 403]));
+            return new WP_Error('roster_settings_unsigned', __('The settings token failed verification.', 'wicket-acc'), ['status' => 403]);
+        }
+
+        return [
+            'viewer' => $viewer,
+            'config_id' => (int) $configIdRaw,
+            'org_uuid' => $orgUuid,
+            'settings' => $resolved,
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     */
+    private function ok(array $data): WP_REST_Response
+    {
+        $response = new WP_REST_Response($data, 200);
+        $response->header('Cache-Control', 'no-store');
+
+        return $response;
+    }
+
+    private function mutationService(): MutationService
+    {
+        return $this->mutations ??= new MutationService();
+    }
+
+    public function handleState(WP_REST_Request $request): WP_REST_Response
+    {
+        $guard = $this->verified($request);
+
+        if ($guard instanceof WP_Error) {
+            return $this->error($guard);
         }
 
         $limited = $this->rateLimit('state', self::RATE_STATE);
@@ -99,11 +316,11 @@ final class RestController
 
         $service = $this->service ?? new StateService();
         $state = $service->state([
-            'viewer_uuid' => $viewer,
-            'config_id' => (int) $configIdRaw,
-            'org_uuid' => $orgUuid,
+            'viewer_uuid' => $guard['viewer'],
+            'config_id' => $guard['config_id'],
+            'org_uuid' => $guard['org_uuid'],
             'page' => max(1, (int) $request->get_param('page')),
-            'per_page' => (int) $resolved['results_per_page'],
+            'per_page' => (int) $guard['settings']['results_per_page'],
             'search' => (string) $request->get_param('q'),
         ]);
 

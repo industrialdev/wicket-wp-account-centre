@@ -145,6 +145,47 @@
 		}
 	}
 
+	.wicket-acc-roster__actions {
+		margin: 0 0 12px;
+	}
+
+	.wicket-acc-roster__card-actions {
+		display: flex;
+		gap: 8px;
+		margin-top: 8px;
+	}
+
+	.wicket-acc-roster__modal-body {
+		display: grid;
+		gap: 8px;
+	}
+
+	.wicket-acc-roster__modal-fields {
+		display: grid;
+		gap: 6px;
+	}
+
+	.wicket-acc-roster__modal-error {
+		color: var(--wicket-acc-alert-error, #a94442);
+	}
+
+	.wicket-acc-roster__search-results {
+		display: grid;
+		gap: 4px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.wicket-acc-roster__role-checks {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 10px;
+		padding: 8px;
+		border: 1px solid var(--wacc-roster-border);
+		border-radius: var(--wacc-roster-radius);
+	}
+
 	.wicket-acc-roster__live {
 		position: absolute;
 		width: 1px;

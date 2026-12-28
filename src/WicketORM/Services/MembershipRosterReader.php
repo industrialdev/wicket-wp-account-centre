@@ -834,21 +834,24 @@ class MembershipRosterReader
 
             $activeAt = $this->resolveActiveAt($membershipUuid);
 
-            // Use the same nested endpoint pattern as getMembershipMembers()
-            // GET /organization_memberships/{membershipUuid}/person_memberships
-            $endpoint = '/organization_memberships/' . rawurlencode($membershipUuid) . '/person_memberships';
-            $queryParams = [
-                'page[number]' => 1,
-                'page[size]'   => 100,
-                'filter[active_at]' => $activeAt,
-                // Filter server-side: without it, members beyond roster position 100
-                // can never match (WWID-2707). Same predicate as
-                // MdpClient::hasActivePersonMembershipAssignment().
-                'filter[person_uuid_eq]' => $personUuid,
-                'include'      => 'person,membership',
-            ];
-
-            $response = $client->get($endpoint . '?' . http_build_query($queryParams));
+            // POST /person_memberships/query is the verified lookup for one
+            // person in one membership. The nested GET endpoint silently
+            // returns zero rows for filter[person_uuid_eq] on live MDP (M0
+            // probe), so it is not used here.
+            $response = $client->post('/person_memberships/query', [
+                'json' => [
+                    'filter' => [
+                        'organization_membership_uuid_in' => [$membershipUuid],
+                        'person_uuid_in' => [$personUuid],
+                        'active_at' => $activeAt,
+                    ],
+                    'page' => [
+                        'number' => 1,
+                        'size' => 1,
+                    ],
+                    'include' => 'person,membership',
+                ],
+            ]);
         } catch (\Throwable $e) {
             \Wicket()->log()->error(
                 'getMemberByPersonUuid API call failed',

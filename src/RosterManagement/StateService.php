@@ -298,6 +298,9 @@ final class StateService
             'membership_end_date' => $endDate,
             'roles' => array_values(array_map('strval', $roles)),
             'relationship_types' => array_values(array_filter(array_map('strval', $relationshipTypes), static fn (string $v): bool => $v !== '')),
+            'relationship_slugs' => is_array($member['relationship_slugs'] ?? null)
+                ? array_values(array_map('strval', $member['relationship_slugs']))
+                : [],
             'is_owner' => (bool) ($member['is_owner'] ?? false),
             'person_membership_id' => $member['person_membership_id'] ?? null,
         ];

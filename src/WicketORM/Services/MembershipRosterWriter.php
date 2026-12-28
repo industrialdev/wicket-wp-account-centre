@@ -100,7 +100,7 @@ class MembershipRosterWriter
      * @param array  $roles          Desired role list.
      * @return array|\WP_Error
      */
-    public function updateMemberRoles($personUuid, $orgUuid, $membershipUuid, $roles)
+    public function updateMemberRoles($personUuid, $orgUuid, $membershipUuid, $roles, ?array $manageableRolesOverride = null)
     {
         if (!function_exists('wicket_api_client')) {
             return new \WP_Error('api_unavailable', 'Wicket API client is not available.');
@@ -263,7 +263,9 @@ class MembershipRosterWriter
 
             // Define which roles we can manage (organization-specific roles only).
             // Respect edit-permissions modal allow/deny config so hidden roles are not removed.
-            $manageable_roles = ['membership_manager', 'org_editor'];
+            $manageable_roles = $manageableRolesOverride !== null && $manageableRolesOverride !== []
+                ? array_map('strval', $manageableRolesOverride)
+                : ['membership_manager', 'org_editor'];
             $permissions_modal_config = is_array($this->config['member_management']['permissions_modal'] ?? null)
                 ? $this->config['member_management']['permissions_modal']
                 : [];

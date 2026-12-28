@@ -191,6 +191,27 @@ $rm_strings = [
     'no_orgs' => __('No organizations are available for you to manage.', 'wicket-acc'),
     'orgs_error' => __('The organization list could not be loaded right now.', 'wicket-acc'),
     'no_results' => __('No members match your search.', 'wicket-acc'),
+    'add_member' => __('Add Member', 'wicket-acc'),
+    'edit_member' => __('Edit', 'wicket-acc'),
+    'remove_member' => __('Remove', 'wicket-acc'),
+    'save' => __('Save', 'wicket-acc'),
+    'cancel' => __('Cancel', 'wicket-acc'),
+    'close' => __('Close', 'wicket-acc'),
+    'search_members' => __('Find a member', 'wicket-acc'),
+    'search_members_placeholder' => __('Search by name or email', 'wicket-acc'),
+    'search_no_results' => __('No matching people found.', 'wicket-acc'),
+    'first_name' => __('First name', 'wicket-acc'),
+    'last_name' => __('Last name', 'wicket-acc'),
+    'email' => __('Email', 'wicket-acc'),
+    'roles' => __('Security Roles', 'wicket-acc'),
+    'relationship_type' => __('Relationship Type', 'wicket-acc'),
+    'start_date' => __('Start date', 'wicket-acc'),
+    'end_date' => __('End date', 'wicket-acc'),
+    'remove_confirm_title' => __('Remove member?', 'wicket-acc'),
+    'remove_confirm_body' => __('This removes the member from the roster and ends their membership.', 'wicket-acc'),
+    'confirm_remove' => __('Remove member', 'wicket-acc'),
+    'saving' => __('Saving…', 'wicket-acc'),
+    'action_error' => __('The action could not be completed. Try again.', 'wicket-acc'),
     /* translators: %d: number of members. */
     'updated' => __('Roster updated. %d members shown.', 'wicket-acc'),
     'fields' => [
@@ -206,11 +227,72 @@ $rm_strings = [
         'membership_end_date' => __('Membership End Date', 'wicket-acc'),
     ],
 ];
+$rm_allowed_roles = [];
+
+foreach (['base_member_role', 'base_security_roles', 'additional_security_roles'] as $rm_role_key) {
+    foreach (explode(',', (string) ($rm_cfg[$rm_role_key] ?? '')) as $rm_role_item) {
+        $rm_role_item = trim($rm_role_item);
+        if ($rm_role_item !== '') {
+            $rm_allowed_roles[] = $rm_role_item;
+        }
+    }
+}
+
+foreach ((array) ($rm_cfg['security_roles'] ?? []) as $rm_role_item) {
+    $rm_role_item = trim((string) $rm_role_item);
+    if ($rm_role_item !== '') {
+        $rm_allowed_roles[] = $rm_role_item;
+    }
+}
+
+$rm_allowed_roles = array_values(array_unique($rm_allowed_roles));
+
+$rm_allowed_relationships = [];
+
+foreach (['relationship_type', 'additional_relationship_types'] as $rm_rel_key) {
+    foreach (explode(',', (string) ($rm_cfg[$rm_rel_key] ?? '')) as $rm_rel_item) {
+        $rm_rel_item = trim($rm_rel_item);
+        if ($rm_rel_item !== '') {
+            $rm_allowed_relationships[] = $rm_rel_item;
+        }
+    }
+}
+
+$rm_allowed_relationships = array_values(array_unique($rm_allowed_relationships));
+
+$rm_block_id = wp_unique_id('wicket-roster-');
+
+// Mutations fail closed during a user-switch session; hide the controls then.
+$rm_mutations_blocked = WicketAcc\RosterManagement\Access::userSwitching();
+$rm_toggle = static function (string $key) use ($rm_cfg, $rm_mutations_blocked): bool {
+    if ($rm_mutations_blocked) {
+        return false;
+    }
+
+    return !array_key_exists($key, $rm_cfg) || !empty($rm_cfg[$key]);
+};
+
+$rm_can_add = $rm_toggle('allow_add_member');
+$rm_can_remove = $rm_toggle('allow_remove');
+$rm_can_assign_roles = $rm_toggle('assign_roles') && $rm_allowed_roles !== [];
+$rm_can_relationships = $rm_toggle('add_relationships') && $rm_allowed_relationships !== [];
+$rm_can_edit = $rm_can_assign_roles || $rm_can_relationships;
+
 $rm_config_json = [
     'config_id' => (string) $rm_config_id,
+    'block_id' => $rm_block_id,
     'settings' => $rm_settings,
     'labels' => $rm_labels,
     'strings' => $rm_strings,
+    'config' => [
+        'allow_add_member' => $rm_can_add,
+        'allow_remove' => $rm_can_remove,
+        'assign_roles' => $rm_can_assign_roles,
+        'add_relationships' => $rm_can_relationships,
+        'can_edit' => $rm_can_edit,
+        'roles' => $rm_allowed_roles,
+        'relationship_types' => $rm_allowed_relationships,
+    ],
 ];
 ?>
 <div class="<?php echo esc_attr(implode(' ', $rm_classes)); ?>"
@@ -248,6 +330,14 @@ $rm_config_json = [
                     </option>
                 <?php endforeach; ?>
             </select>
+        </div>
+    <?php endif; ?>
+
+    <?php if ($rm_org_options !== [] && $rm_can_add) : ?>
+        <div class="wicket-acc-roster__actions">
+            <button type="button" class="wicket-acc-roster__button wicket-acc-roster__button--primary" data-roster-add>
+                <?php echo esc_html($rm_strings['add_member']); ?>
+            </button>
         </div>
     <?php endif; ?>
 
@@ -303,5 +393,151 @@ $rm_config_json = [
                 <?php echo esc_html($rm_strings['next']); ?>
             </button>
         </nav>
+
+        <?php
+        $rm_render_modal = static function (array $args): void {
+            if (function_exists('get_component')) {
+                get_component('modal', $args);
+
+                return;
+            }
+
+            printf(
+                '<dialog id="%s" class="%s"><h2>%s</h2>%s<div class="wicket-acc-roster__modal-footer">%s</div></dialog>',
+                esc_attr((string) ($args['id'] ?? '')),
+                esc_attr(implode(' ', (array) ($args['classes'] ?? []))),
+                esc_html((string) ($args['title'] ?? '')),
+                (string) ($args['body'] ?? ''),
+                (string) ($args['footer'] ?? ''),
+            );
+        };
+        ?>
+
+        <?php if ($rm_can_add) : ?>
+            <?php
+            ob_start();
+            ?>
+            <div class="wicket-acc-roster__modal-body" data-roster-add-body>
+                <label for="<?php echo esc_attr($rm_block_id); ?>-search"><?php echo esc_html($rm_strings['search_members']); ?></label>
+                <input type="search" id="<?php echo esc_attr($rm_block_id); ?>-search" class="wicket-acc-roster__modal-search"
+                    minlength="2" placeholder="<?php echo esc_attr($rm_strings['search_members_placeholder']); ?>" />
+                <ul class="wicket-acc-roster__search-results" data-roster-search-results></ul>
+                <p class="wicket-acc-roster__modal-error" data-roster-modal-error hidden></p>
+                <div class="wicket-acc-roster__modal-fields">
+                    <label for="<?php echo esc_attr($rm_block_id); ?>-first"><?php echo esc_html($rm_strings['first_name']); ?></label>
+                    <input type="text" id="<?php echo esc_attr($rm_block_id); ?>-first" name="first_name" required />
+                    <label for="<?php echo esc_attr($rm_block_id); ?>-last"><?php echo esc_html($rm_strings['last_name']); ?></label>
+                    <input type="text" id="<?php echo esc_attr($rm_block_id); ?>-last" name="last_name" required />
+                    <label for="<?php echo esc_attr($rm_block_id); ?>-email"><?php echo esc_html($rm_strings['email']); ?></label>
+                    <input type="email" id="<?php echo esc_attr($rm_block_id); ?>-email" name="email" required />
+                    <?php if ($rm_can_assign_roles) : ?>
+                        <fieldset class="wicket-acc-roster__role-checks">
+                            <legend><?php echo esc_html($rm_labels['roles']); ?></legend>
+                            <?php foreach ($rm_allowed_roles as $rm_role) : ?>
+                                <label><input type="checkbox" name="roles[]" value="<?php echo esc_attr($rm_role); ?>" /> <?php echo esc_html($rm_role); ?></label>
+                            <?php endforeach; ?>
+                        </fieldset>
+                    <?php endif; ?>
+                    <?php if ($rm_can_relationships) : ?>
+                        <label for="<?php echo esc_attr($rm_block_id); ?>-rel"><?php echo esc_html($rm_labels['relationship_type']); ?></label>
+                        <select id="<?php echo esc_attr($rm_block_id); ?>-rel" name="relationship_type">
+                            <option value="">—</option>
+                            <?php foreach ($rm_allowed_relationships as $rm_rel) : ?>
+                                <option value="<?php echo esc_attr($rm_rel); ?>"><?php echo esc_html($rm_rel); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    <?php endif; ?>
+                </div>
+            </div>
+            <?php
+            $rm_add_body = (string) ob_get_clean();
+            $rm_add_footer = '<button type="button" class="wicket-acc-roster__button wicket-acc-roster__modal-cancel" data-roster-modal-cancel>'
+                . esc_html($rm_strings['cancel']) . '</button>'
+                . '<button type="button" class="wicket-acc-roster__button wicket-acc-roster__button--primary wicket-acc-roster__modal-submit" data-roster-add-submit>'
+                . esc_html($rm_strings['save']) . '</button>';
+            $rm_render_modal([
+                'id' => $rm_block_id . '-add',
+                'title' => $rm_strings['add_member'],
+                'body' => $rm_add_body,
+                'footer' => $rm_add_footer,
+                'width' => 'md',
+                'close_label' => $rm_strings['close'],
+                'classes' => ['wicket-acc-roster__dialog', 'wicket-acc-roster__dialog--add'],
+                'atts' => ['aria-modal' => 'true'],
+            ]);
+            ?>
+        <?php endif; ?>
+
+        <?php if ($rm_can_edit) : ?>
+            <?php
+            ob_start();
+            ?>
+            <div class="wicket-acc-roster__modal-body" data-roster-edit-body>
+                <p class="wicket-acc-roster__modal-member" data-roster-edit-member></p>
+                <p class="wicket-acc-roster__modal-error" data-roster-modal-error hidden></p>
+                <?php if ($rm_can_assign_roles) : ?>
+                    <fieldset class="wicket-acc-roster__role-checks">
+                        <legend><?php echo esc_html($rm_labels['roles']); ?></legend>
+                        <?php foreach ($rm_allowed_roles as $rm_role) : ?>
+                            <label><input type="checkbox" name="roles[]" value="<?php echo esc_attr($rm_role); ?>" /> <?php echo esc_html($rm_role); ?></label>
+                        <?php endforeach; ?>
+                    </fieldset>
+                <?php endif; ?>
+                <?php if ($rm_can_relationships) : ?>
+                    <label for="<?php echo esc_attr($rm_block_id); ?>-edit-rel"><?php echo esc_html($rm_labels['relationship_type']); ?></label>
+                    <select id="<?php echo esc_attr($rm_block_id); ?>-edit-rel" name="relationship_type">
+                        <option value="">—</option>
+                        <?php foreach ($rm_allowed_relationships as $rm_rel) : ?>
+                            <option value="<?php echo esc_attr($rm_rel); ?>"><?php echo esc_html($rm_rel); ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                <?php endif; ?>
+            </div>
+            <?php
+            $rm_edit_body = (string) ob_get_clean();
+            $rm_edit_footer = '<button type="button" class="wicket-acc-roster__button wicket-acc-roster__modal-cancel" data-roster-modal-cancel>'
+                . esc_html($rm_strings['cancel']) . '</button>'
+                . '<button type="button" class="wicket-acc-roster__button wicket-acc-roster__button--primary wicket-acc-roster__modal-submit" data-roster-edit-submit>'
+                . esc_html($rm_strings['save']) . '</button>';
+            $rm_render_modal([
+                'id' => $rm_block_id . '-edit',
+                'title' => $rm_strings['edit_member'],
+                'body' => $rm_edit_body,
+                'footer' => $rm_edit_footer,
+                'width' => 'md',
+                'close_label' => $rm_strings['close'],
+                'classes' => ['wicket-acc-roster__dialog', 'wicket-acc-roster__dialog--edit'],
+                'atts' => ['aria-modal' => 'true'],
+            ]);
+            ?>
+        <?php endif; ?>
+
+        <?php if ($rm_can_remove) : ?>
+            <?php
+            ob_start();
+            ?>
+            <div class="wicket-acc-roster__modal-body" data-roster-remove-body>
+                <p><?php echo esc_html($rm_strings['remove_confirm_body']); ?></p>
+                <p class="wicket-acc-roster__modal-member" data-roster-remove-member></p>
+                <p class="wicket-acc-roster__modal-error" data-roster-modal-error hidden></p>
+            </div>
+            <?php
+            $rm_remove_body = (string) ob_get_clean();
+            $rm_remove_footer = '<button type="button" class="wicket-acc-roster__button wicket-acc-roster__modal-cancel" data-roster-modal-cancel>'
+                . esc_html($rm_strings['cancel']) . '</button>'
+                . '<button type="button" class="wicket-acc-roster__button wicket-acc-roster__button--primary wicket-acc-roster__modal-submit" data-roster-remove-submit>'
+                . esc_html($rm_strings['confirm_remove']) . '</button>';
+            $rm_render_modal([
+                'id' => $rm_block_id . '-remove',
+                'title' => $rm_strings['remove_confirm_title'],
+                'body' => $rm_remove_body,
+                'footer' => $rm_remove_footer,
+                'width' => 'md',
+                'close_label' => $rm_strings['close'],
+                'classes' => ['wicket-acc-roster__dialog', 'wicket-acc-roster__dialog--remove'],
+                'atts' => ['aria-modal' => 'true'],
+            ]);
+            ?>
+        <?php endif; ?>
     <?php endif; ?>
 </div>

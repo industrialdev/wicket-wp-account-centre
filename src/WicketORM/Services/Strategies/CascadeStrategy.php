@@ -572,11 +572,17 @@ class CascadeStrategy implements RosterManagementStrategy
                 'ended_count' => count($membership_result['ended']),
             ]));
 
-            // End every active person-to-organization connection. Continue-on-error sibling;
-            // no removal-side skip-types config exists today, so pass an empty allowlist
-            // for exact parity with the current modal behavior. A lookup failure fails
-            // closed; per-record errors continue and are logged below.
-            $connection_result = $this->connectionService()->endAllActivePersonOrganizationConnections($person_uuid, $org_id, []);
+            // End every active person-to-organization connection except the
+            // protected relationship types from the config (roster configs
+            // carry them in member_management.addition.protected_relationship_types).
+            $config = $this->configService()->getFullConfig();
+            $protected_types = (array) ($config['member_management']['addition']['protected_relationship_types'] ?? []);
+            $context_protected = (array) ($context['protected_relationship_types'] ?? []);
+            $skip_types = array_values(array_unique(array_merge(
+                array_map('strval', $protected_types),
+                array_map('strval', $context_protected)
+            )));
+            $connection_result = $this->connectionService()->endAllActivePersonOrganizationConnections($person_uuid, $org_id, $skip_types);
             if (is_wp_error($connection_result)) {
                 return new \WP_Error('connection_end_failed', $connection_result->get_error_message());
             }

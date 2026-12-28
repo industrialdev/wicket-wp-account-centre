@@ -37,6 +37,19 @@ final class Access
     }
 
     /**
+     * True while an admin user-switch session is active. Mutations fail
+     * closed then (same guard as the Manage Employer routes).
+     */
+    public static function userSwitching(): bool
+    {
+        if (class_exists('user_switching') && method_exists('user_switching', 'get_old_user')) {
+            return (bool) \user_switching::get_old_user();
+        }
+
+        return false;
+    }
+
+    /**
      * Current viewer person UUID (lowercase), or '' when absent/invalid.
      */
     public static function viewerUuid(): string

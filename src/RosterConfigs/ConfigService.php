@@ -583,6 +583,9 @@ final class ConfigService
             );
         }
 
+        // Front-end removal never removes the organization owner.
+        $scoped['access']['permissions']['prevent_owner_removal'] = true;
+
         $scoped['roster'] = [
             'config_id' => (int) ($config['id'] ?? 0),
             'roster_type' => (string) ($config['roster_type'] ?? ''),
