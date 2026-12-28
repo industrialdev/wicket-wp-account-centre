@@ -32,11 +32,19 @@ class NotificationDispatcher
 {
     public const SEND_HOOK = 'wicket_acc_roster_send_email';
 
-    /** Default per-org sends per hour (filter: wicket_acc_roster_cap_per_org). */
+    /** Default per-org sends per hour (option: wicket_acc_roster_notify_caps). */
     public const CAP_PER_ORG = 50;
 
-    /** Default per-recipient sends per hour (filter: wicket_acc_roster_cap_per_user). */
+    /** Default per-recipient sends per hour (option: wicket_acc_roster_notify_caps). */
     public const CAP_PER_USER = 5;
+
+    /** Per-site delivery limits option (per_org, per_user). */
+    public const CAPS_OPTION = 'wicket_acc_roster_notify_caps';
+
+    public const CAP_ORG_MIN = 1;
+    public const CAP_ORG_MAX = 500;
+    public const CAP_USER_MIN = 1;
+    public const CAP_USER_MAX = 100;
 
     /** Duplicate (email, person, action, org) suppression window. */
     public const DEDUPE_TTL = 3600;
@@ -330,14 +338,99 @@ class NotificationDispatcher
         $this->decrement($this->userCapKey($personUuid));
     }
 
+    /**
+     * Stored per-site delivery limits with defaults and bounds applied.
+     *
+     * @return array{per_org: int, per_user: int}
+     */
+    public static function caps(): array
+    {
+        $stored = get_option(self::CAPS_OPTION, []);
+        $stored = is_array($stored) ? $stored : [];
+
+        // Non-numeric stored values fall back to the defaults, never to the
+        // minimum (a corrupted option must not throttle mail to 1/hour).
+        $perOrg = self::parseCap($stored['per_org'] ?? null) ?? self::CAP_PER_ORG;
+        $perUser = self::parseCap($stored['per_user'] ?? null) ?? self::CAP_PER_USER;
+
+        return [
+            'per_org' => self::clamp($perOrg, self::CAP_ORG_MIN, self::CAP_ORG_MAX),
+            'per_user' => self::clamp($perUser, self::CAP_USER_MIN, self::CAP_USER_MAX),
+        ];
+    }
+
+    /**
+     * Validate and store the per-site delivery limits.
+     *
+     * @return array{per_org: int, per_user: int}|\WP_Error
+     */
+    public static function saveCaps(mixed $perOrg, mixed $perUser): array|\WP_Error
+    {
+        $org = self::parseCap($perOrg);
+        $user = self::parseCap($perUser);
+
+        if ($org === null || $org < self::CAP_ORG_MIN || $org > self::CAP_ORG_MAX) {
+            return new \WP_Error(
+                'roster_caps_out_of_range',
+                sprintf(
+                    /* translators: 1: minimum, 2: maximum. */
+                    __('Emails per organization per hour must be a whole number from %1$d to %2$d.', 'wicket-acc'),
+                    self::CAP_ORG_MIN,
+                    self::CAP_ORG_MAX,
+                ),
+            );
+        }
+
+        if ($user === null || $user < self::CAP_USER_MIN || $user > self::CAP_USER_MAX) {
+            return new \WP_Error(
+                'roster_caps_out_of_range',
+                sprintf(
+                    /* translators: 1: minimum, 2: maximum. */
+                    __('Emails per recipient per hour must be a whole number from %1$d to %2$d.', 'wicket-acc'),
+                    self::CAP_USER_MIN,
+                    self::CAP_USER_MAX,
+                ),
+            );
+        }
+
+        $caps = ['per_org' => $org, 'per_user' => $user];
+        update_option(self::CAPS_OPTION, $caps, false);
+
+        return $caps;
+    }
+
+    private static function parseCap(mixed $raw): ?int
+    {
+        if (is_int($raw)) {
+            return $raw;
+        }
+
+        if (is_string($raw) && ctype_digit(trim($raw))) {
+            return (int) trim($raw);
+        }
+
+        return null;
+    }
+
+    private static function clamp(int $value, int $min, int $max): int
+    {
+        return max($min, min($max, $value));
+    }
+
     protected function capPerOrg(): int
     {
-        return max(1, min(500, (int) apply_filters('wicket_acc_roster_cap_per_org', self::CAP_PER_ORG)));
+        $stored = self::caps()['per_org'];
+        $filtered = (int) apply_filters('wicket_acc_roster_cap_per_org', $stored);
+
+        return self::clamp($filtered, self::CAP_ORG_MIN, self::CAP_ORG_MAX);
     }
 
     protected function capPerUser(): int
     {
-        return max(1, min(100, (int) apply_filters('wicket_acc_roster_cap_per_user', self::CAP_PER_USER)));
+        $stored = self::caps()['per_user'];
+        $filtered = (int) apply_filters('wicket_acc_roster_cap_per_user', $stored);
+
+        return self::clamp($filtered, self::CAP_USER_MIN, self::CAP_USER_MAX);
     }
 
     private function dedupeKey(int $emailId, string $personUuid, string $action, string $orgUuid): string

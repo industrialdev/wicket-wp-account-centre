@@ -25,7 +25,9 @@ final class NotificationScreen
 {
     public const ACTION_SAVE = 'wicket_acc_roster_notification_save';
     public const ACTION_DELETE = 'wicket_acc_roster_notification_delete';
+    public const ACTION_SAVE_CAPS = 'wicket_acc_roster_notification_caps';
     public const NONCE_SAVE = 'wicket_acc_roster_notification_save';
+    public const NONCE_CAPS = 'wicket_acc_roster_notification_caps';
     public const NONCE_DELETE_PREFIX = 'wicket_acc_roster_notification_delete_';
 
     private const NOTICE_TRANSIENT_PREFIX = 'wicket_acc_roster_email_notice_';
@@ -43,6 +45,7 @@ final class NotificationScreen
     {
         add_action('admin_post_' . self::ACTION_SAVE, [$this, 'handleSave']);
         add_action('admin_post_' . self::ACTION_DELETE, [$this, 'handleDelete']);
+        add_action('admin_post_' . self::ACTION_SAVE_CAPS, [$this, 'handleSaveCaps']);
     }
 
     public static function deleteNonceAction(int $id): string
@@ -72,7 +75,7 @@ final class NotificationScreen
             </a>
         </div>
         <p class="description">
-            <?php esc_html_e('Emails stored here send on roster add and remove events. Nothing sends until the notification dispatcher ships.', 'wicket-acc'); ?>
+            <?php esc_html_e('Emails stored here send on roster add and remove events, within the delivery limits below.', 'wicket-acc'); ?>
         </p>
         <table class="widefat striped" style="margin-top:12px;">
             <thead>
@@ -118,6 +121,43 @@ final class NotificationScreen
                 <?php endforeach; ?>
             </tbody>
         </table>
+        <?php $this->renderCapsForm(); ?>
+        <?php
+    }
+
+    /**
+     * Per-site delivery limits form (plan M8, open question 6).
+     */
+    private function renderCapsForm(): void
+    {
+        $caps = NotificationDispatcher::caps();
+        ?>
+        <h2 style="margin-top:24px;"><?php esc_html_e('Delivery limits', 'wicket-acc'); ?></h2>
+        <p class="description">
+            <?php
+            echo esc_html(sprintf(
+                /* translators: 1: per-org minimum, 2: per-org maximum, 3: per-recipient minimum, 4: per-recipient maximum. */
+                __('Cap queued notification emails per hour. Allowed ranges: %1$d to %2$d per organization, %3$d to %4$d per recipient.', 'wicket-acc'),
+                NotificationDispatcher::CAP_ORG_MIN,
+                NotificationDispatcher::CAP_ORG_MAX,
+                NotificationDispatcher::CAP_USER_MIN,
+                NotificationDispatcher::CAP_USER_MAX,
+            ));
+            ?>
+        </p>
+        <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" style="margin-top:8px;">
+            <input type="hidden" name="action" value="<?php echo esc_attr(self::ACTION_SAVE_CAPS); ?>" />
+            <input type="hidden" name="_wpnonce" value="<?php echo esc_attr(wp_create_nonce(self::NONCE_CAPS)); ?>" />
+            <label for="wicket-acc-roster-cap-per-org" style="margin-right:12px;">
+                <?php esc_html_e('Per organization per hour', 'wicket-acc'); ?>
+                <input id="wicket-acc-roster-cap-per-org" type="number" name="per_org" min="<?php echo esc_attr((string) NotificationDispatcher::CAP_ORG_MIN); ?>" max="<?php echo esc_attr((string) NotificationDispatcher::CAP_ORG_MAX); ?>" step="1" required value="<?php echo esc_attr((string) $caps['per_org']); ?>" class="small-text" />
+            </label>
+            <label for="wicket-acc-roster-cap-per-user" style="margin-right:12px;">
+                <?php esc_html_e('Per recipient per hour', 'wicket-acc'); ?>
+                <input id="wicket-acc-roster-cap-per-user" type="number" name="per_user" min="<?php echo esc_attr((string) NotificationDispatcher::CAP_USER_MIN); ?>" max="<?php echo esc_attr((string) NotificationDispatcher::CAP_USER_MAX); ?>" step="1" required value="<?php echo esc_attr((string) $caps['per_user']); ?>" class="small-text" />
+            </label>
+            <button type="submit" class="button"><?php esc_html_e('Save limits', 'wicket-acc'); ?></button>
+        </form>
         <?php
     }
 
@@ -365,6 +405,33 @@ final class NotificationScreen
 
         $this->setNotice('success', __('Email saved.', 'wicket-acc'));
         $this->redirectTo(['tab' => 'notifications', 'view' => 'form', 'email_id' => $result['id']]);
+    }
+
+    public function handleSaveCaps(): void
+    {
+        $this->guardPost();
+        check_admin_referer(self::NONCE_CAPS);
+
+        $perOrg = isset($_POST['per_org']) && is_string($_POST['per_org']) ? sanitize_text_field(wp_unslash($_POST['per_org'])) : '';
+        $perUser = isset($_POST['per_user']) && is_string($_POST['per_user']) ? sanitize_text_field(wp_unslash($_POST['per_user'])) : '';
+
+        $result = $this->processSaveCaps($perOrg, $perUser);
+
+        if ($result instanceof WP_Error) {
+            $this->setNotice('error', $result->get_error_message());
+        } else {
+            $this->setNotice('success', __('Delivery limits saved.', 'wicket-acc'));
+        }
+
+        $this->redirectTo(['tab' => 'notifications']);
+    }
+
+    /**
+     * @return array{per_org: int, per_user: int}|WP_Error
+     */
+    public function processSaveCaps(mixed $perOrg, mixed $perUser): array|WP_Error
+    {
+        return NotificationDispatcher::saveCaps($perOrg, $perUser);
     }
 
     /**
