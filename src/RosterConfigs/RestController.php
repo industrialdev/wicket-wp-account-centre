@@ -30,8 +30,10 @@ final class RestController
 
     private const ACTIONS = ['publish', 'unpublish', 'archive', 'restore'];
 
-    public function __construct(private ?ConfigService $service = null)
-    {
+    public function __construct(
+        private ?ConfigService $service = null,
+        private ?ConfigValidator $validator = null,
+    ) {
         add_action('rest_api_init', [$this, 'registerRoutes']);
     }
 
@@ -149,6 +151,7 @@ final class RestController
     public function handleUpdate(WP_REST_Request $request): WP_REST_Response|WP_Error
     {
         $data = [];
+        $id = (int) $request->get_param('id');
 
         foreach (['name', 'roster_type', 'settings', 'developer_settings'] as $field) {
             if ($request->has_param($field)) {
@@ -156,7 +159,26 @@ final class RestController
             }
         }
 
-        $result = $this->service()->update((int) $request->get_param('id'), $data);
+        // A published config is live at once: block settings that fail the
+        // MDP check the same way the Configurations screen does.
+        $existing = $this->service()->get($id);
+
+        if ($existing !== null && $existing['status'] === ConfigService::STATUS_PUBLISHED) {
+            $settings = array_key_exists('settings', $data) && is_array($data['settings'])
+                ? $data['settings']
+                : (is_array($existing['settings'] ?? null) ? $existing['settings'] : []);
+            $warnings = $this->validator()->warnings($settings);
+
+            if ($warnings !== []) {
+                return $this->error(new WP_Error(
+                    'roster_config_mdp_validation_failed',
+                    __('This configuration is published. Fix the MDP mismatches before saving.', 'wicket-acc'),
+                    ['warnings' => $warnings],
+                ));
+            }
+        }
+
+        $result = $this->service()->update($id, $data);
 
         return $result instanceof WP_Error ? $this->error($result) : new WP_REST_Response($result, 200);
     }
@@ -174,7 +196,25 @@ final class RestController
 
     public function handleTransition(WP_REST_Request $request, string $action): WP_REST_Response|WP_Error
     {
-        $result = $this->service()->{$action}((int) $request->get_param('id'));
+        $id = (int) $request->get_param('id');
+
+        if (in_array($action, ['publish', 'restore'], true)) {
+            $config = $this->service()->get($id);
+
+            if ($config !== null) {
+                $warnings = $this->validator()->warnings(is_array($config['settings'] ?? null) ? $config['settings'] : []);
+
+                if ($warnings !== []) {
+                    return $this->error(new WP_Error(
+                        'roster_config_mdp_validation_failed',
+                        __('Blocked until the MDP mismatches are fixed.', 'wicket-acc'),
+                        ['warnings' => $warnings],
+                    ));
+                }
+            }
+        }
+
+        $result = $this->service()->{$action}($id);
 
         return $result instanceof WP_Error ? $this->error($result) : new WP_REST_Response($result, 200);
     }
@@ -182,6 +222,11 @@ final class RestController
     private function service(): ConfigService
     {
         return $this->service ??= new ConfigService();
+    }
+
+    private function validator(): ConfigValidator
+    {
+        return $this->validator ??= new ConfigValidator();
     }
 
     /**
@@ -210,7 +255,8 @@ final class RestController
         $status = match ($error->get_error_code()) {
             'roster_config_not_found' => 404,
             'roster_config_in_use',
-            'roster_config_invalid_transition' => 409,
+            'roster_config_invalid_transition',
+            'roster_config_mdp_validation_failed' => 409,
             'roster_config_name_required',
             'roster_config_name_too_long',
             'roster_config_name_invalid',

@@ -75,11 +75,8 @@ final class AdminMenu
 
     /**
      * Configurations tab body. The AdminPage shell owns the wrap, H1, and
-     * tab nav; this renders only the list.
-     *
-     * Minimal list on purpose: the full list-plus-form screen with the four
-     * settings groups is M2 T1. This page only proves the menu, the
-     * capability gate, and live config data.
+     * tab nav. This routes between the list (with the migration panel) and
+     * the per-config form (?view=form&config_id=N).
      */
     public function renderConfigsTab(): void
     {
@@ -87,39 +84,18 @@ final class AdminMenu
             wp_die(esc_html__('You do not have permission to access this page.', 'wicket-acc'));
         }
 
-        $service = new ConfigService();
-        $configs = $service->all();
-        ?>
-        <?php if ($configs === []) : ?>
-                <p><?php esc_html_e('No configurations yet.', 'wicket-acc'); ?></p>
-            <?php else : ?>
-                <table class="widefat striped">
-                    <thead>
-                        <tr>
-                            <th><?php esc_html_e('Name', 'wicket-acc'); ?></th>
-                            <th><?php esc_html_e('Roster type', 'wicket-acc'); ?></th>
-                            <th><?php esc_html_e('Status', 'wicket-acc'); ?></th>
-                            <th><?php esc_html_e('Updated', 'wicket-acc'); ?></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php foreach ($configs as $config) : ?>
-                            <tr>
-                                <td><?php echo esc_html($config['name']); ?></td>
-                                <td><?php echo esc_html($config['roster_type']); ?></td>
-                                <td><?php echo esc_html($config['status']); ?></td>
-                                <td><?php echo esc_html($config['updated_at']); ?></td>
-                            </tr>
-                        <?php endforeach; ?>
-                    </tbody>
-                </table>
-        <?php endif; ?>
+        $screen = new ConfigScreen();
+        $view = isset($_GET['view']) && is_string($_GET['view']) ? sanitize_key(wp_unslash($_GET['view'])) : '';
 
-        <p class="description">
-            <?php esc_html_e('The configuration editor ships with the next release of this screen.', 'wicket-acc'); ?>
-        </p>
-        <?php $this->renderMigrationPanel(); ?>
-        <?php
+        if ($view === 'form') {
+            $configId = isset($_GET['config_id']) ? absint(wp_unslash($_GET['config_id'])) : 0;
+            $screen->renderForm($configId);
+
+            return;
+        }
+
+        $screen->renderList();
+        $this->renderMigrationPanel();
     }
 
     /**
