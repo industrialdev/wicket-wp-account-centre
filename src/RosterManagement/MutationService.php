@@ -245,6 +245,7 @@ final class MutationService
 
         $personUuid = $this->extractPersonUuid($result, $personUuid);
         $this->invalidateCache($membershipUuid, $scoped->uuid(), $personUuid);
+        $this->notifyMemberAction($scoped, $personUuid, 'member_added');
 
         return $this->boundedReread($scoped, $membershipUuid, $personUuid, ['added' => true]);
     }
@@ -431,6 +432,7 @@ final class MutationService
         }
 
         $this->invalidateCache($membershipUuid, $scoped->uuid(), $personUuid);
+        $this->notifyMemberAction($scoped, $personUuid, 'member_removed');
 
         return ['removed' => true, 'person_uuid' => $personUuid, 'membership_uuid' => $membershipUuid];
     }
@@ -757,6 +759,30 @@ final class MutationService
                     : [],
             ] : null,
         ]);
+    }
+
+    /**
+     * Fire wicket/roster/notify for one member action (shared with AORM sync).
+     */
+    private function notifyMemberAction(OrgScopedConfig $scoped, string $personUuid, string $action): void
+    {
+        if ($personUuid === '') {
+            return;
+        }
+
+        // A listener failure must never fail a mutation after the MDP write.
+        try {
+            do_action('wicket/roster/notify', [
+                'org_uuid' => $scoped->uuid(),
+                'person_uuid' => $personUuid,
+                'action' => $action,
+                'config_id' => $scoped->configId(),
+            ]);
+        } catch (\Throwable $e) {
+            if (function_exists('Wicket') && class_exists('\\WicketWP\\Log')) {
+                \Wicket()->log()->warning('roster notify listener failed: ' . $e->getMessage(), ['source' => 'wicket-acc']);
+            }
+        }
     }
 
     private function invalidateCache(string $membershipUuid, string $orgUuid, string $personUuid): void
