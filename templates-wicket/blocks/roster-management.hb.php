@@ -352,28 +352,41 @@ $rm_config_json = [
         </div>
     <?php endif; ?>
 
-    <?php if ($rm_org_options !== [] && $rm_can_add) : ?>
-        <div class="wicket-acc-roster__actions">
-            <button type="button" class="wicket-acc-roster__button wicket-acc-roster__button--primary" data-roster-add>
-                <?php echo esc_html($rm_strings['add_member']); ?>
-            </button>
-        </div>
-    <?php endif; ?>
-
     <?php if ($rm_org_options !== [] && $rm_settings['display_search']) : ?>
         <form class="wicket-acc-roster__search" role="search" method="get">
-            <label class="screen-reader-text" for="<?php echo esc_attr($rm_search_id); ?>">
+            <label class="wicket-acc-roster__search-label" for="<?php echo esc_attr($rm_search_id); ?>">
                 <?php esc_html_e('Search members', 'wicket-acc'); ?>
             </label>
-            <input type="search" class="wicket-acc-roster__search-input"
-                id="<?php echo esc_attr($rm_search_id); ?>"
-                name="wicket_roster_search"
-                minlength="2"
-                placeholder="<?php echo esc_attr__('Search members', 'wicket-acc'); ?>" />
-            <button type="submit" class="<?php echo esc_attr($rm_button_class); ?>">
-                <?php echo esc_html__('Search', 'wicket-acc'); ?>
-            </button>
+            <div class="wicket-acc-roster__search-row">
+                <div class="wicket-acc-roster__search-wrap">
+                    <svg class="wicket-acc-roster__search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="11" cy="11" r="7" />
+                        <path d="m20 20-3.5-3.5" />
+                    </svg>
+                    <input type="search" class="wicket-acc-roster__search-input"
+                        id="<?php echo esc_attr($rm_search_id); ?>"
+                        name="wicket_roster_search"
+                        minlength="2"
+                        placeholder="<?php echo esc_attr__('Search by name or email', 'wicket-acc'); ?>" />
+                </div>
+                <button type="submit" class="<?php echo esc_attr($rm_button_class); ?>">
+                    <?php echo esc_html__('Search', 'wicket-acc'); ?>
+                </button>
+            </div>
         </form>
+    <?php endif; ?>
+
+    <?php if ($rm_org_options !== []) : ?>
+        <div class="wicket-acc-roster__count-row">
+            <p class="wicket-acc-roster__count" data-roster-count></p>
+            <?php if ($rm_can_add) : ?>
+                <div class="wicket-acc-roster__actions">
+                    <button type="button" class="wicket-acc-roster__button wicket-acc-roster__add-btn" data-roster-add>
+                        <?php echo esc_html($rm_strings['add_member']); ?>
+                    </button>
+                </div>
+            <?php endif; ?>
+        </div>
     <?php endif; ?>
 
     <?php if ($rm_org_options !== []) : ?>

@@ -1,17 +1,33 @@
 /**
  * ACC Roster Management block (wicket-acc/roster-management).
- * Token-driven where the theme provides tokens; fallbacks keep it usable on
- * plain WordPress themes.
+ * Aligned with the Roster Manager Prototype tokens and layout while falling
+ * back cleanly on plain WordPress themes.
  */
 
 .wicket-acc-roster-management {
 	container: wicket-acc-roster / inline-size;
 
-	--wacc-roster-border: var(--border-card, var(--wicket-acc-border-color-light, #e2e5e9));
-	--wacc-roster-muted: var(--text-content-secondary, var(--wicket-acc-color-muted, #5f6b76));
-	--wacc-roster-accent: var(--bg-interactive, var(--wicket-acc-color-primary, #1d5bbf));
+	--wacc-roster-ink: #232a31;
+	--wacc-roster-ink-soft: #4a4f54;
+	--wacc-roster-label: #50575e;
+	--wacc-roster-field-border: #7b7f83;
+	--wacc-roster-border: var(--border-card, var(--wicket-acc-border-color-light, #dcdcde));
+	--wacc-roster-muted: var(--text-content-secondary, var(--wicket-acc-color-muted, #5c6166));
+	--wacc-roster-accent: var(--bg-interactive, var(--wicket-acc-color-primary, #3858e9));
+	--wacc-roster-accent-dark: #2547d6;
 	--wacc-roster-surface: var(--bg-card, var(--wicket-acc-bg-color-light, #ffffff));
+	--wacc-roster-card-bg: #f3f3f3;
+	--wacc-roster-avatar-bg: #bfe0ee;
+	--wacc-roster-badge-bg: #eaf2fe;
+	--wacc-roster-badge-border: #bcd4fb;
+	--wacc-roster-max-bg: #c9e8f5;
+	--wacc-roster-empty-bg: #e7e7e7;
+	--wacc-roster-status-ok: #2fa84f;
 	--wacc-roster-radius: var(--border-radius-100, var(--wicket-acc-border-radius-sm, 8px));
+
+	color: var(--wacc-roster-ink);
+	font-family: inherit;
+	padding: 24px 0;
 
 	:is(input, select, button, a):focus-visible {
 		outline: 2px solid var(--wacc-roster-accent);
@@ -19,108 +35,293 @@
 	}
 
 	.wicket-acc-roster__title {
-		margin: 0 0 12px;
+		margin: 0 0 18px;
+		font-size: 1.5rem;
+		font-weight: 800;
+		color: var(--wacc-roster-ink);
+		line-height: 1.25;
+	}
+
+	.wicket-acc-roster__org {
+		margin: 0 0 16px;
+		max-width: 340px;
+	}
+
+	.wicket-acc-roster__org-select {
+		width: 100%;
+		min-height: 40px;
+		padding: 8px 12px;
+		border: 1px solid var(--wacc-roster-field-border);
+		border-radius: 6px;
+		background: var(--wacc-roster-surface);
+		color: var(--wacc-roster-ink);
+		font-size: 14px;
+		font-weight: 600;
 	}
 
 	.wicket-acc-roster__search {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 8px;
-		margin: 0 0 14px;
+		margin: 0 0 6px;
 
 		&[hidden] {
 			display: none;
 		}
 	}
 
+	.wicket-acc-roster__search-label {
+		display: block;
+		margin: 0 0 4px;
+		font-size: 14px;
+		font-weight: 600;
+		color: var(--wacc-roster-ink);
+	}
+
+	.wicket-acc-roster__search-row {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 10px;
+		align-items: center;
+	}
+
+	.wicket-acc-roster__search-wrap {
+		position: relative;
+		flex: 1 1 240px;
+		min-width: 220px;
+	}
+
+	.wicket-acc-roster__search-icon {
+		position: absolute;
+		left: 14px;
+		top: 50%;
+		transform: translateY(-50%);
+		color: var(--wacc-roster-accent);
+		pointer-events: none;
+	}
+
 	.wicket-acc-roster__search-input {
-		flex: 1 1 220px;
-		min-height: 36px;
-		padding: 6px 10px;
-		border: 1px solid var(--wacc-roster-border);
-		border-radius: var(--wacc-roster-radius);
+		width: 100%;
+		min-height: 42px;
+		padding: 10px 14px 10px 40px;
+		border: 1px solid var(--wacc-roster-field-border);
+		border-radius: 6px;
 		background: var(--wacc-roster-surface);
+		color: var(--wacc-roster-ink);
+		font-size: 14px;
+
+		&::placeholder {
+			font-style: italic;
+			color: #7a7f84;
+		}
+	}
+
+	.wicket-acc-roster__count-row {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 8px 16px;
+		margin: 18px 0 16px;
+	}
+
+	.wicket-acc-roster__count {
+		margin: 0;
+		font-size: 13px;
+		font-weight: 600;
+		color: var(--wacc-roster-ink);
+	}
+
+	.wicket-acc-roster__actions {
+		margin-left: auto;
+	}
+
+	.wicket-acc-roster__button.wicket-acc-roster__add-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		background: var(--wacc-roster-surface);
+		border: 1.5px solid var(--wacc-roster-accent);
+		border-radius: 4px;
+		padding: 7px 14px;
+		min-height: 36px;
+		font-size: 13px;
+		font-weight: 700;
+		color: var(--wacc-roster-accent-dark);
+		cursor: pointer;
+
+		&::before {
+			content: '+';
+			font-size: 16px;
+			line-height: 1;
+		}
+
+		&:hover {
+			background: #eef1ff;
+		}
 	}
 
 	.wicket-acc-roster__list {
-		display: grid;
-		gap: 12px;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		max-height: 620px;
+		overflow-y: auto;
+		overflow-x: hidden;
 		margin: 0;
-		padding: 0;
+		padding: 0 4px 0 0;
 		list-style: none;
 	}
 
 	.wicket-acc-roster__card {
-		padding: 12px 14px;
-		border: 1px solid var(--wacc-roster-border);
+		display: flex;
+		align-items: flex-start;
+		gap: 14px;
+		padding: 14px;
+		border: 0;
 		border-radius: var(--wacc-roster-radius);
-		background: var(--wacc-roster-surface);
+		background: var(--wacc-roster-card-bg);
+		position: relative;
 	}
 
-	.wicket-acc-roster__message {
-		margin: 0 0 12px;
-		padding: 10px 12px;
-		border: 1px solid var(--wacc-roster-border);
-		border-radius: var(--wacc-roster-radius);
-		color: var(--wacc-roster-muted);
-
-		&[hidden] {
-			display: none;
-		}
-	}
-
-	.wicket-acc-roster__button {
-		display: inline-flex;
+	.wicket-acc-roster__avatar {
+		width: 52px;
+		height: 52px;
+		border-radius: 50%;
+		background: var(--wacc-roster-avatar-bg);
+		color: var(--wacc-roster-ink);
+		display: flex;
 		align-items: center;
 		justify-content: center;
-		min-height: 36px;
-		padding: 6px 14px;
-		border: 1px solid transparent;
-		border-radius: var(--wacc-roster-radius);
-		cursor: pointer;
-		text-decoration: none;
+		font-size: 15px;
+		font-weight: 700;
+		letter-spacing: 0.02em;
+		flex: none;
 	}
 
-	.wicket-acc-roster__button--primary {
-		background: var(--wacc-roster-accent);
-		color: #fff;
+	.wicket-acc-roster__card-main {
+		flex: 1 1 auto;
+		min-width: 0;
 	}
 
-	.wicket-acc-roster__button--secondary {
-		border: 1px solid var(--wacc-roster-border);
-		background: transparent;
+	.wicket-acc-roster__card-top {
+		display: flex;
+		align-items: flex-start;
+		gap: 16px;
+		flex-wrap: wrap;
 	}
 
-	.wicket-acc-roster__button--link {
-		border: 0;
-		background: transparent;
-		color: var(--wacc-roster-accent);
-		text-decoration: underline;
+	.wicket-acc-roster__card-ident {
+		flex: 1 1 180px;
+		min-width: 0;
 	}
 
-	.wicket-acc-roster__org {
-		margin: 0 0 12px;
-	}
-
-	.wicket-acc-roster__org-select {
-		min-height: 36px;
-		padding: 6px 10px;
-		border: 1px solid var(--wacc-roster-border);
-		border-radius: var(--wacc-roster-radius);
-		background: var(--wacc-roster-surface);
+	.wicket-acc-roster__card-name-line {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		flex-wrap: wrap;
 	}
 
 	.wicket-acc-roster__card-name {
-		display: block;
-		margin-bottom: 4px;
+		font-size: 14.5px;
+		font-weight: 700;
+		color: var(--wacc-roster-ink);
+		line-height: 1.3;
+	}
+
+	.wicket-acc-roster__card-rel {
+		font-size: 12.5px;
+		color: var(--wacc-roster-ink-soft);
+		margin-top: 2px;
+		text-transform: capitalize;
+	}
+
+	.wicket-acc-roster__card-status {
+		font-size: 11.5px;
+		color: var(--wacc-roster-muted);
+		margin-top: 3px;
+		display: flex;
+		align-items: center;
+		gap: 6px;
+	}
+
+	.wicket-acc-roster__status-dot {
+		width: 7px;
+		height: 7px;
+		border-radius: 50%;
+		background: var(--wacc-roster-status-ok);
+		display: inline-block;
+		flex: none;
+	}
+
+	.wicket-acc-roster__card-email {
+		margin-top: 3px;
+
+		a {
+			color: var(--wacc-roster-accent);
+			font-size: 12.5px;
+			text-decoration: underline;
+			word-break: break-word;
+		}
+	}
+
+	.wicket-acc-roster__card-roles {
+		flex: 0 0 190px;
+		min-width: 0;
+	}
+
+	.wicket-acc-roster__badges {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 5px;
+		margin-top: 1px;
+	}
+
+	.wicket-acc-roster__badge {
+		font-size: 11px;
+		font-weight: 600;
+		color: var(--wacc-roster-accent-dark);
+		background: var(--wacc-roster-badge-bg);
+		border: 1px solid var(--wacc-roster-badge-border);
+		padding: 2px 7px;
+		border-radius: 5px;
+		line-height: 1.3;
 	}
 
 	.wicket-acc-roster__card-toggle {
-		margin-top: 6px;
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		margin-top: 8px;
+		padding: 2px 0;
+		background: none;
+		border: 0;
+		font-size: 12.5px;
+		font-weight: 600;
+		color: var(--wacc-roster-accent);
+		cursor: pointer;
+
+		&:hover {
+			text-decoration: underline;
+		}
+
+		.wicket-acc-roster__chev {
+			width: 7px;
+			height: 7px;
+			border-right: 2px solid currentColor;
+			border-bottom: 2px solid currentColor;
+			transform: rotate(45deg);
+			margin-top: -3px;
+			transition: transform 0.12s ease;
+		}
+
+		&[aria-expanded='true'] .wicket-acc-roster__chev {
+			transform: rotate(-135deg);
+			margin-top: 3px;
+		}
 	}
 
 	.wicket-acc-roster__card-details {
-		margin-top: 8px;
+		margin-top: 10px;
+		padding-top: 10px;
+		border-top: 1px solid var(--wacc-roster-border);
 		display: grid;
 		gap: 4px;
 
@@ -130,48 +331,235 @@
 	}
 
 	.wicket-acc-roster__card-field {
-		color: var(--wacc-roster-muted);
-		font-size: 0.95em;
+		color: #3a3f44;
+		font-size: 12.5px;
+		line-height: 1.45;
 	}
 
-	.wicket-acc-roster__pagination {
+	.wicket-acc-roster__card-actions {
 		display: flex;
+		gap: 8px;
+		flex: none;
+		align-self: flex-start;
+		margin-left: auto;
+	}
+
+	.wicket-acc-roster__edit-btn,
+	.wicket-acc-roster__remove-btn {
+		display: inline-flex;
 		align-items: center;
-		gap: 10px;
-		margin-top: 12px;
+		justify-content: center;
+		gap: 5px;
+		min-height: 32px;
+		padding: 6px 11px;
+		border-radius: 4px;
+		font-size: 12.5px;
+		font-weight: 600;
+		white-space: nowrap;
+		cursor: pointer;
+	}
+
+	.wicket-acc-roster__button.wicket-acc-roster__edit-btn {
+		background: var(--wacc-roster-accent);
+		color: #ffffff;
+		border: 1px solid var(--wacc-roster-accent);
+
+		&:hover {
+			background: var(--wacc-roster-accent-dark);
+			border-color: var(--wacc-roster-accent-dark);
+		}
+	}
+
+	.wicket-acc-roster__button.wicket-acc-roster__remove-btn {
+		background: #ffffff;
+		color: var(--wacc-roster-ink);
+		border: 1px solid var(--wacc-roster-ink);
+
+		&:hover {
+			background: #f8f9fa;
+		}
+	}
+
+	.wicket-acc-roster__message {
+		margin: 0 0 14px;
+		padding: 12px 16px;
+		border: 0;
+		border-radius: var(--wacc-roster-radius);
+		background: var(--wacc-roster-empty-bg);
+		color: var(--wacc-roster-ink);
+		font-size: 13.5px;
+		line-height: 1.45;
 
 		&[hidden] {
 			display: none;
 		}
 	}
 
-	.wicket-acc-roster__actions {
-		margin: 0 0 12px;
+	.wicket-acc-roster__empty {
+		background: var(--wacc-roster-empty-bg);
+		padding: 18px 22px;
+		margin: 18px 0 24px;
 	}
 
-	.wicket-acc-roster__card-actions {
+	.wicket-acc-roster__max {
+		background: var(--wacc-roster-max-bg);
+		padding: 12px 16px;
+		margin: 0 0 14px;
 		display: flex;
-		gap: 8px;
-		margin-top: 8px;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 8px 16px;
+	}
+
+	.wicket-acc-roster__error {
+		background: #fbeaea;
+		border-left: 4px solid #dc3545;
+		color: #721c24;
+	}
+
+	.wicket-acc-roster__confirmation {
+		background: #e8f5e9;
+		border-left: 4px solid var(--wacc-roster-status-ok);
+		color: #1b5e20;
+	}
+
+	.wicket-acc-roster__button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-height: 36px;
+		padding: 7px 14px;
+		border: 1px solid transparent;
+		border-radius: 4px;
+		font-size: 13px;
+		font-weight: 600;
+		cursor: pointer;
+		text-decoration: none;
+	}
+
+	.wicket-acc-roster__button--primary {
+		background: var(--wacc-roster-accent);
+		border-color: var(--wacc-roster-accent);
+		color: #ffffff;
+
+		&:hover {
+			background: var(--wacc-roster-accent-dark);
+			border-color: var(--wacc-roster-accent-dark);
+		}
+	}
+
+	.wicket-acc-roster__button--secondary {
+		border: 1px solid var(--wacc-roster-field-border);
+		background: #ffffff;
+		color: var(--wacc-roster-ink);
+
+		&:hover {
+			background: #f5f5f5;
+		}
+	}
+
+	.wicket-acc-roster__button--link {
+		border: 0;
+		background: transparent;
+		color: var(--wacc-roster-accent);
+		text-decoration: underline;
+	}
+
+	.wicket-acc-roster__pagination {
+		display: flex;
+		justify-content: center;
+		align-items: center;
+		gap: 14px;
+		flex-wrap: wrap;
+		margin: 26px 0 4px;
+		font-size: 14px;
+		color: #3a3f44;
+
+		&[hidden] {
+			display: none;
+		}
+
+		button {
+			background: none;
+			border: 0;
+			color: var(--wacc-roster-accent);
+			font-weight: 600;
+			font-size: 14px;
+			padding: 4px 8px;
+			cursor: pointer;
+
+			&:disabled {
+				color: #9aa0a6;
+				cursor: default;
+			}
+		}
+	}
+
+	.wicket-acc-roster__page-status {
+		font-weight: 700;
+		color: var(--wacc-roster-ink);
+	}
+
+	dialog {
+		border: 0;
+		border-radius: 10px;
+		max-width: 560px;
+		width: calc(100% - 32px);
+		padding: 28px 30px 26px;
+		background: #ffffff;
+		color: var(--wacc-roster-ink);
+		box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.4);
+
+		&::backdrop {
+			background: rgba(20, 22, 26, 0.55);
+		}
+
+		h2 {
+			font-size: 20px;
+			font-weight: 800;
+			margin: 0 0 16px;
+			line-height: 1.3;
+		}
 	}
 
 	.wicket-acc-roster__modal-body {
 		display: grid;
-		gap: 8px;
+		gap: 12px;
 	}
 
 	.wicket-acc-roster__modal-fields {
 		display: grid;
-		gap: 6px;
+		gap: 10px;
+
+		input[type='text'],
+		input[type='email'],
+		input[type='date'],
+		input[type='search'],
+		select {
+			width: 100%;
+			padding: 9px 12px;
+			border: 1px solid var(--wacc-roster-field-border);
+			border-radius: 4px;
+			font-size: 14px;
+		}
+	}
+
+	.wicket-acc-roster__modal-footer {
+		display: flex;
+		gap: 10px;
+		justify-content: flex-end;
+		margin-top: 20px;
 	}
 
 	.wicket-acc-roster__modal-error {
-		color: var(--wicket-acc-alert-error, #a94442);
+		color: #dc3545;
+		font-size: 13px;
+		font-weight: 600;
 	}
 
 	.wicket-acc-roster__search-results {
 		display: grid;
-		gap: 4px;
+		gap: 6px;
 		margin: 0;
 		padding: 0;
 		list-style: none;
@@ -181,9 +569,10 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 10px;
-		padding: 8px;
+		padding: 10px 12px;
 		border: 1px solid var(--wacc-roster-border);
-		border-radius: var(--wacc-roster-radius);
+		border-radius: 6px;
+		background: #fafafa;
 	}
 
 	.wicket-acc-roster__live {
@@ -193,5 +582,34 @@
 		overflow: hidden;
 		clip-path: inset(50%);
 		white-space: nowrap;
+	}
+
+	@container wicket-acc-roster (max-width: 640px) {
+		.wicket-acc-roster__card {
+			flex-wrap: wrap;
+		}
+
+		.wicket-acc-roster__card-roles {
+			flex: 1 1 100%;
+		}
+
+		.wicket-acc-roster__card-actions {
+			width: 100%;
+			margin-left: 0;
+			padding-top: 8px;
+
+			button {
+				flex: 1 1 0;
+			}
+		}
+
+		.wicket-acc-roster__actions {
+			width: 100%;
+			margin-left: 0;
+		}
+
+		.wicket-acc-roster__add-btn {
+			width: 100%;
+		}
 	}
 }

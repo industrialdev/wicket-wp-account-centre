@@ -29,22 +29,116 @@
 		}
 	}
 
+	function memberInitials(name) {
+		var parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+		if (!parts.length) {
+			return '?';
+		}
+		if (parts.length === 1) {
+			return parts[0].slice(0, 2).toUpperCase();
+		}
+		return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+	}
+
+	function createIcon(pathD) {
+		var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+		svg.setAttribute('width', '13');
+		svg.setAttribute('height', '13');
+		svg.setAttribute('viewBox', '0 0 24 24');
+		svg.setAttribute('fill', 'none');
+		svg.setAttribute('stroke', 'currentColor');
+		svg.setAttribute('stroke-width', '2.1');
+		svg.setAttribute('stroke-linecap', 'round');
+		svg.setAttribute('stroke-linejoin', 'round');
+		svg.setAttribute('aria-hidden', 'true');
+		svg.setAttribute('class', 'wicket-acc-roster__btn-ico');
+		var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+		path.setAttribute('d', pathD);
+		svg.appendChild(path);
+		return svg;
+	}
+
 	function buildCard(member, config, strings, index, actions) {
 		var fields = Array.isArray(config.settings.card_fields) ? config.settings.card_fields : [];
 		var expandedByDefault = config.settings.card_default_state === 'expanded';
 		var fieldLabels = (strings && strings.fields) || {};
 		var memberName = member.full_name || [member.first_name, member.last_name].filter(Boolean).join(' ') || member.email || '';
 		var card = document.createElement('li');
-		card.className = 'wicket-acc-roster__card';
+		card.className = 'wicket-acc-roster__card' + (expandedByDefault ? ' is-expanded' : '');
 
+		var avatar = document.createElement('div');
+		avatar.className = 'wicket-acc-roster__avatar';
+		avatar.setAttribute('aria-hidden', 'true');
+		avatar.textContent = memberInitials(memberName);
+		card.appendChild(avatar);
+
+		var main = document.createElement('div');
+		main.className = 'wicket-acc-roster__card-main';
+
+		var top = document.createElement('div');
+		top.className = 'wicket-acc-roster__card-top';
+
+		var ident = document.createElement('div');
+		ident.className = 'wicket-acc-roster__card-ident';
+
+		var nameLine = document.createElement('div');
+		nameLine.className = 'wicket-acc-roster__card-name-line';
 		var title = document.createElement('strong');
 		title.className = 'wicket-acc-roster__card-name';
 		title.textContent = memberName;
-		card.appendChild(title);
+		nameLine.appendChild(title);
+		ident.appendChild(nameLine);
+
+		if (fields.indexOf('relationship_type') !== -1 && member.relationship_types && member.relationship_types.length) {
+			var relEl = document.createElement('div');
+			relEl.className = 'wicket-acc-roster__card-rel';
+			relEl.textContent = member.relationship_types.join(', ');
+			ident.appendChild(relEl);
+		}
+
+		if (member.status) {
+			var statusEl = document.createElement('div');
+			statusEl.className = 'wicket-acc-roster__card-status';
+			var dot = document.createElement('span');
+			dot.className = 'wicket-acc-roster__status-dot';
+			dot.setAttribute('aria-hidden', 'true');
+			statusEl.appendChild(dot);
+			statusEl.appendChild(document.createTextNode(String(member.status)));
+			ident.appendChild(statusEl);
+		}
+
+		if (fields.indexOf('email') !== -1 && member.email) {
+			var emailWrap = document.createElement('div');
+			emailWrap.className = 'wicket-acc-roster__card-email';
+			var emailLink = document.createElement('a');
+			emailLink.href = 'mailto:' + String(member.email);
+			emailLink.textContent = String(member.email);
+			emailWrap.appendChild(emailLink);
+			ident.appendChild(emailWrap);
+		}
+
+		top.appendChild(ident);
+
+		if (fields.indexOf('roles') !== -1 && member.roles && member.roles.length) {
+			var rolesCol = document.createElement('div');
+			rolesCol.className = 'wicket-acc-roster__card-roles';
+			var badges = document.createElement('div');
+			badges.className = 'wicket-acc-roster__badges';
+			member.roles.forEach(function (role) {
+				var badge = document.createElement('span');
+				badge.className = 'wicket-acc-roster__badge';
+				badge.textContent = String(role);
+				badges.appendChild(badge);
+			});
+			rolesCol.appendChild(badges);
+			top.appendChild(rolesCol);
+		}
+
+		main.appendChild(top);
 
 		var rows = [];
 		fields.forEach(function (field) {
-			if (field === 'name') {
+			if (field === 'name' || field === 'email') {
 				return;
 			}
 			var value = fieldValue(member, field, config.labels || {}, fieldLabels);
@@ -69,22 +163,31 @@
 
 			var toggle = document.createElement('button');
 			toggle.type = 'button';
-			toggle.className = 'wicket-acc-roster__button wicket-acc-roster__card-toggle';
+			toggle.className = 'wicket-acc-roster__card-toggle';
 			toggle.setAttribute('aria-expanded', expandedByDefault ? 'true' : 'false');
 			toggle.setAttribute('aria-controls', detailsId);
 			toggle.setAttribute('aria-label', (expandedByDefault ? strings.hide_details : strings.show_details) + ': ' + memberName);
-			toggle.textContent = expandedByDefault ? strings.hide_details : strings.show_details;
+			var toggleText = document.createElement('span');
+			toggleText.textContent = expandedByDefault ? strings.hide_details : strings.show_details;
+			var chev = document.createElement('span');
+			chev.className = 'wicket-acc-roster__chev';
+			chev.setAttribute('aria-hidden', 'true');
+			toggle.appendChild(toggleText);
+			toggle.appendChild(chev);
 			toggle.addEventListener('click', function () {
 				var open = details.hidden;
 				details.hidden = !open;
+				card.classList.toggle('is-expanded', open);
 				toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-				toggle.textContent = open ? strings.hide_details : strings.show_details;
+				toggleText.textContent = open ? strings.hide_details : strings.show_details;
 				toggle.setAttribute('aria-label', (open ? strings.hide_details : strings.show_details) + ': ' + memberName);
 			});
 
-			card.appendChild(toggle);
-			card.appendChild(details);
+			main.appendChild(details);
+			main.appendChild(toggle);
 		}
+
+		card.appendChild(main);
 
 		if (actions) {
 			var actionsEl = document.createElement('div');
@@ -94,7 +197,10 @@
 				var editBtn = document.createElement('button');
 				editBtn.type = 'button';
 				editBtn.className = 'wicket-acc-roster__button wicket-acc-roster__edit-btn';
-				editBtn.textContent = strings.edit_member || 'Edit';
+				editBtn.appendChild(createIcon('M12 20h9M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z'));
+				var editLabel = document.createElement('span');
+				editLabel.textContent = strings.edit_member || 'Edit';
+				editBtn.appendChild(editLabel);
 				editBtn.setAttribute('aria-label', (strings.edit_member || 'Edit') + ': ' + memberName);
 				editBtn.addEventListener('click', function () {
 					actions.edit(member);
@@ -106,7 +212,10 @@
 				var removeBtn = document.createElement('button');
 				removeBtn.type = 'button';
 				removeBtn.className = 'wicket-acc-roster__button wicket-acc-roster__remove-btn';
-				removeBtn.textContent = strings.remove_member || 'Remove';
+				removeBtn.appendChild(createIcon('M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6'));
+				var removeLabel = document.createElement('span');
+				removeLabel.textContent = strings.remove_member || 'Remove';
+				removeBtn.appendChild(removeLabel);
 				removeBtn.setAttribute('aria-label', (strings.remove_member || 'Remove') + ': ' + memberName);
 				removeBtn.addEventListener('click', function () {
 					actions.remove(member);
@@ -143,6 +252,7 @@
 		var live = root.querySelector('.wicket-acc-roster__live');
 		var searchForm = root.querySelector('.wicket-acc-roster__search');
 		var searchInput = root.querySelector('.wicket-acc-roster__search-input');
+		var countEl = root.querySelector('[data-roster-count]');
 		var pagination = root.querySelector('[data-roster-pagination]');
 		var prevBtn = root.querySelector('[data-roster-prev]');
 		var nextBtn = root.querySelector('[data-roster-next]');
@@ -283,6 +393,19 @@
 			var isEmpty = !!states.empty;
 			var noResults = !!states.no_results;
 			var isMax = !!states.max_assignment;
+			var totalCount = typeof paginationData.total === 'number'
+				? paginationData.total
+				: (data.members || []).length;
+
+			if (countEl) {
+				if (isEmpty) {
+					countEl.textContent = '';
+				} else {
+					countEl.textContent = totalCount === 1
+						? '1 member'
+						: String(totalCount) + ' members';
+				}
+			}
 
 			if (isEmpty) {
 				setMessage(emptyMsg, config.settings.empty_state_message, true);
