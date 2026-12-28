@@ -33,8 +33,7 @@ final class OrgScopedConfig
         private array $config,
         private RosterManagementStrategy $strategy,
         private array $rosterConfig,
-    ) {
-    }
+    ) {}
 
     /**
      * The org or group UUID this scope was built for (lowercase).

@@ -8,8 +8,8 @@
 	'use strict';
 
 	function fieldValue(member, field, labels, fields) {
-		var prefix = fields[field] ? fields[field] + ': ' : '';
-		var label = labels && labels[field] ? labels[field] : '';
+		var fieldLabel = (labels && labels[field]) || fields[field] || '';
+		var prefix = fieldLabel ? fieldLabel + ': ' : '';
 
 		switch (field) {
 			case 'name':
@@ -18,7 +18,7 @@
 				return member.email || '';
 			case 'roles':
 				return member.roles && member.roles.length
-					? prefix + (label || member.roles.join(', '))
+					? prefix + member.roles.join(', ')
 					: '';
 			case 'relationship_type':
 				return member.relationship_types && member.relationship_types.length
@@ -291,7 +291,11 @@
 			} else {
 				setMessage(emptyMsg, '', false);
 			}
-			setMessage(maxMsg, '', isMax && !isEmpty);
+			setMessage(
+				maxMsg,
+				strings.max_assignment || config.settings.max_assignment_message || '',
+				isMax && !isEmpty
+			);
 
 			if (searchForm) {
 				searchForm.hidden = isEmpty && state.q === '';

@@ -34,8 +34,7 @@ final class ConfigScreen
     public function __construct(
         private ?ConfigService $service = null,
         private ?ConfigValidator $validator = null,
-    ) {
-    }
+    ) {}
 
     /**
      * Hook the admin-post handlers. Call once at plugin boot.
@@ -87,9 +86,9 @@ final class ConfigScreen
                 'all' => sprintf(__('All (%d)', 'wicket-acc'), $counts['all']),
             ];
 
-            foreach ($filterLabels as $key => $label) :
-                $url = $key === 'default' ? $baseUrl : add_query_arg('status', $key, $baseUrl);
-                ?>
+        foreach ($filterLabels as $key => $label) :
+            $url = $key === 'default' ? $baseUrl : add_query_arg('status', $key, $baseUrl);
+            ?>
                 <a class="button <?php echo $filter === $key ? 'button-primary' : ''; ?>" href="<?php echo esc_url($url); ?>">
                     <?php echo esc_html($label); ?>
                 </a>
@@ -150,17 +149,17 @@ final class ConfigScreen
                 ? esc_html__('Add New Configuration', 'wicket-acc')
                 /* translators: %s: configuration name. */
                 : esc_html(sprintf(__('Edit Configuration: %s', 'wicket-acc'), (string) $config['name']));
-            ?>
+        ?>
         </h2>
         <?php if (!$isNew) : ?>
             <p>
                 <?php
-                echo esc_html(sprintf(
-                    /* translators: %s: config status. */
-                    __('Status: %s', 'wicket-acc'),
-                    $this->statusLabel((string) $config['status']),
-                ));
-                ?>
+            echo esc_html(sprintf(
+                /* translators: %s: config status. */
+                __('Status: %s', 'wicket-acc'),
+                $this->statusLabel((string) $config['status']),
+            ));
+            ?>
             </p>
         <?php endif; ?>
         <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" id="wicket-roster-config-form">
@@ -182,9 +181,9 @@ final class ConfigScreen
                         <select id="wicket-roster-type" name="roster_type">
                             <?php foreach ($this->typeLabels() as $type => $label) : ?>
                                 <?php
-                                if ($type === ConfigService::TYPE_RELATIONSHIP && $isNew) {
-                                    continue;
-                                }
+                            if ($type === ConfigService::TYPE_RELATIONSHIP && $isNew) {
+                                continue;
+                            }
                                 ?>
                                 <option value="<?php echo esc_attr($type); ?>" <?php selected($rosterType, $type); ?>>
                                     <?php echo esc_html($label); ?>
@@ -330,6 +329,20 @@ final class ConfigScreen
     ): array|WP_Error {
         $service = $this->service();
         $existing = $configId > 0 ? $service->get($configId) : null;
+
+        // Hidden schema keys are not rendered in the form; keep their stored
+        // values instead of resetting them to defaults on save.
+        if ($existing !== null && is_array($existing['settings'] ?? null)) {
+            $storedSettings = $existing['settings'];
+
+            foreach (SettingsSchema::fieldsFor(SettingsSchema::GROUP_DEFAULT, $rosterType)
+                + SettingsSchema::fieldsFor(SettingsSchema::GROUP_ACCESS, $rosterType)
+                + SettingsSchema::fieldsFor(SettingsSchema::GROUP_FRONT, $rosterType) as $key => $def) {
+                if (!empty($def['hidden']) && !array_key_exists($key, $rawSettings) && array_key_exists($key, $storedSettings)) {
+                    $rawSettings[$key] = $storedSettings[$key];
+                }
+            }
+        }
 
         $settings = SettingsSchema::sanitizeSettings($rawSettings, $rosterType);
         $developer = SettingsSchema::sanitizeDeveloperSettings($rawDeveloper);
@@ -534,7 +547,7 @@ final class ConfigScreen
             <td><?php echo esc_html($inUse); ?></td>
             <td><?php echo esc_html($this->statusLabel($status)); ?></td>
             <td>
-                <?php echo implode(' ', $actions); // phpcs:ignore WordPress.Security.EscapeOutput -- pre-escaped above. ?>
+                <?php echo implode(' ', $actions); // phpcs:ignore WordPress.Security.EscapeOutput -- pre-escaped above.?>
                 <?php foreach ($transitionButtons as [$action, $label]) : ?>
                     <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" style="display:inline;"
                         <?php if ($action === 'delete') : ?>

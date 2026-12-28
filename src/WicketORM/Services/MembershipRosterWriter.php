@@ -62,10 +62,10 @@ class MembershipRosterWriter
      */
     private function initStrategies(): void
     {
-        $this->strategies['cascade'] = new Strategies\CascadeStrategy();
-        $this->strategies['direct'] = new Strategies\DirectAssignmentStrategy();
-        $this->strategies['groups'] = new Strategies\GroupsStrategy();
-        $this->strategies['membership_cycle'] = new Strategies\MembershipCycleStrategy();
+        $this->strategies['cascade'] = new Strategies\CascadeStrategy($this->configService);
+        $this->strategies['direct'] = new Strategies\DirectAssignmentStrategy($this->configService);
+        $this->strategies['groups'] = new Strategies\GroupsStrategy($this->configService);
+        $this->strategies['membership_cycle'] = new Strategies\MembershipCycleStrategy($this->configService);
     }
 
     /**

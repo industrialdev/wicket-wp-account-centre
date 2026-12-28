@@ -892,11 +892,32 @@ class MembershipRosterReader
             return null;
         }
 
-        // Filter results to find the matching person by person_id
+        // Collect every row matching the person, then prefer the active or
+        // in-grace record (latest ends_at) when duplicates exist.
         $members = $response['data'] ?? [];
-        $matched_member = null;
+        $matched_rows = [];
 
         foreach ($members as $member) {
+            $person_id = $member['relationships']['person']['data']['id'] ?? null;
+            if ($person_id === $personUuid) {
+                $matched_rows[] = $member;
+            }
+        }
+
+        usort($matched_rows, static function (array $a, array $b): int {
+            $aActive = !empty($a['attributes']['active']) || !empty($a['attributes']['in_grace']);
+            $bActive = !empty($b['attributes']['active']) || !empty($b['attributes']['in_grace']);
+
+            if ($aActive !== $bActive) {
+                return $aActive ? -1 : 1;
+            }
+
+            return strcmp((string) ($b['attributes']['ends_at'] ?? ''), (string) ($a['attributes']['ends_at'] ?? ''));
+        });
+
+        $matched_member = null;
+
+        foreach ($matched_rows as $member) {
             $person_id = $member['relationships']['person']['data']['id'] ?? null;
             if ($person_id === $personUuid) {
                 $matched_member = $member;

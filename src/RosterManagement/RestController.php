@@ -41,8 +41,7 @@ final class RestController
     public function __construct(
         private ?StateService $service = null,
         private ?MutationService $mutations = null,
-    ) {
-    }
+    ) {}
 
     public function registerRoutes(): void
     {
@@ -82,6 +81,18 @@ final class RestController
                 'org_uuid' => ['type' => 'string', 'required' => true],
                 'settings' => ['type' => 'string', 'required' => true],
                 'settings_token' => ['type' => 'string', 'required' => true],
+                'person_uuid' => ['type' => 'string', 'default' => ''],
+                'first_name' => ['type' => 'string', 'default' => ''],
+                'last_name' => ['type' => 'string', 'default' => ''],
+                'email' => ['type' => 'string', 'default' => ''],
+                'relationship_type' => ['type' => 'string', 'default' => ''],
+                'start_date' => ['type' => 'string', 'default' => ''],
+                'end_date' => ['type' => 'string', 'default' => ''],
+                'roles' => [
+                    'type' => 'array',
+                    'default' => [],
+                    'items' => ['type' => 'string'],
+                ],
             ],
         ], true);
 
@@ -96,6 +107,15 @@ final class RestController
                     'org_uuid' => ['type' => 'string', 'required' => true],
                     'settings' => ['type' => 'string', 'required' => true],
                     'settings_token' => ['type' => 'string', 'required' => true],
+                    'person_uuid' => ['type' => 'string', 'default' => ''],
+                    'relationship_type' => ['type' => 'string', 'default' => ''],
+                    'start_date' => ['type' => 'string', 'default' => ''],
+                    'end_date' => ['type' => 'string', 'default' => ''],
+                    'roles' => [
+                        'type' => 'array',
+                        'default' => [],
+                        'items' => ['type' => 'string'],
+                    ],
                 ],
             ],
             [
@@ -108,6 +128,15 @@ final class RestController
                     'org_uuid' => ['type' => 'string', 'required' => true],
                     'settings' => ['type' => 'string', 'required' => true],
                     'settings_token' => ['type' => 'string', 'required' => true],
+                    'person_uuid' => ['type' => 'string', 'default' => ''],
+                    'relationship_type' => ['type' => 'string', 'default' => ''],
+                    'start_date' => ['type' => 'string', 'default' => ''],
+                    'end_date' => ['type' => 'string', 'default' => ''],
+                    'roles' => [
+                        'type' => 'array',
+                        'default' => [],
+                        'items' => ['type' => 'string'],
+                    ],
                 ],
             ],
         ], true);

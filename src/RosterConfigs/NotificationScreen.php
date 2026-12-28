@@ -35,8 +35,7 @@ final class NotificationScreen
     public function __construct(
         private ?NotificationStore $store = null,
         private ?ConfigService $configs = null,
-    ) {
-    }
+    ) {}
 
     /**
      * Hook the admin-post handlers. Call once at plugin boot.
@@ -143,7 +142,7 @@ final class NotificationScreen
                 NotificationDispatcher::CAP_USER_MIN,
                 NotificationDispatcher::CAP_USER_MAX,
             ));
-            ?>
+        ?>
         </p>
         <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" style="margin-top:8px;">
             <input type="hidden" name="action" value="<?php echo esc_attr(self::ACTION_SAVE_CAPS); ?>" />
@@ -224,7 +223,7 @@ final class NotificationScreen
                 ? esc_html__('Add New Email', 'wicket-acc')
                 /* translators: %s: email name. */
                 : esc_html(sprintf(__('Edit Email: %s', 'wicket-acc'), (string) $email['name']));
-            ?>
+        ?>
         </h2>
         <?php if (!$isNew && !$values['scope_all'] && ($store->hasStaleScope($emailId) || $values['config_ids'] === [])) : ?>
             <div class="notice notice-warning"><p>
@@ -298,20 +297,20 @@ final class NotificationScreen
                             <?php endforeach; ?>
                         </div>
                         <?php
-                        if (function_exists('wp_editor')) {
-                            wp_editor($values['body'], 'wicket-email-body', [
-                                'textarea_name' => 'body',
-                                'textarea_rows' => 10,
-                                'media_buttons' => false,
-                                'teeny' => true,
-                            ]);
-                        } else {
-                            printf(
-                                '<textarea class="large-text" rows="8" id="wicket-email-body" name="body">%s</textarea>',
-                                esc_textarea($values['body']),
-                            );
-                        }
-                        ?>
+                    if (function_exists('wp_editor')) {
+                        wp_editor($values['body'], 'wicket-email-body', [
+                            'textarea_name' => 'body',
+                            'textarea_rows' => 10,
+                            'media_buttons' => false,
+                            'teeny' => true,
+                        ]);
+                    } else {
+                        printf(
+                            '<textarea class="large-text" rows="8" id="wicket-email-body" name="body">%s</textarea>',
+                            esc_textarea($values['body']),
+                        );
+                    }
+        ?>
                         <p class="description"><?php esc_html_e('Tags resolve at send time. HTML is filtered to safe markup on save.', 'wicket-acc'); ?></p>
                     </td>
                 </tr>

@@ -43,8 +43,7 @@ final class StateService
         private $canManage = null,
         private $resolveMembership = null,
         private $membershipData = null,
-    ) {
-    }
+    ) {}
 
     /**
      * @param array{viewer_uuid: string, config_id: int, org_uuid: string, page: int, per_page: int, search: string} $input
@@ -215,8 +214,9 @@ final class StateService
 
             $total = (int) ($result['pagination']['totalItems'] ?? 0);
 
-            if ($total === 0 && $search === '' && ($result['members'] ?? []) === []) {
-                // Distinguish an empty roster from an MDP failure.
+            if ($total === 0 && ($result['members'] ?? []) === []) {
+                // Distinguish an empty result from an MDP failure, with or
+                // without a search term.
                 if ($reader->getMembershipMembers($membershipUuid, ['page' => 1, 'size' => 1]) === null) {
                     return new WP_Error('roster_state_failed', __('The roster could not be read right now.', 'wicket-acc'), ['status' => 502]);
                 }

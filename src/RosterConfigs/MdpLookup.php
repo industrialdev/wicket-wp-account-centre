@@ -26,8 +26,7 @@ final class MdpLookup
     public function __construct(
         private ?array $rolesOverride = null,
         private ?array $relTypesOverride = null,
-    ) {
-    }
+    ) {}
 
     /**
      * MDP role slugs, or null when the lookup is unavailable.
@@ -157,6 +156,12 @@ final class MdpLookup
                 $page <= self::ROLES_MAX_PAGES
                 && ($totalPages > 0 ? $page <= $totalPages : $itemCount >= self::ROLES_PAGE_SIZE)
             );
+
+            // Never cache a truncated list as complete: a partial list would
+            // falsely block valid roles past the page cap.
+            if ($totalPages > self::ROLES_MAX_PAGES || ($totalPages === 0 && $itemCount >= self::ROLES_PAGE_SIZE)) {
+                return null;
+            }
 
             return array_values(array_unique($all));
         } catch (\Throwable) {

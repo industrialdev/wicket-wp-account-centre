@@ -472,6 +472,23 @@ final class SettingsSchema
      * @param array<string, mixed> $raw
      * @return array<string, mixed>
      */
+    public static function sanitizeDeveloperSubmitted(array $raw): array
+    {
+        $defs = self::fields()[self::GROUP_DEVELOPER] ?? [];
+        $out = [];
+
+        foreach ($raw as $key => $value) {
+            if (!isset($defs[$key])) {
+                continue;
+            }
+
+            $special = self::sanitizeDeveloperValue((string) $key, $value);
+            $out[$key] = $special !== null ? $special : self::sanitizeField($defs[$key], $value);
+        }
+
+        return $out;
+    }
+
     public static function sanitizeDeveloperSettings(array $raw): array
     {
         $out = [];
@@ -494,7 +511,7 @@ final class SettingsSchema
     public static function withDefaults(?array $stored, string $rosterType, bool $developer = false): array
     {
         $defaults = $developer ? self::developerDefaults() : self::defaults($rosterType);
-        $stored = $stored ?? [];
+        $stored ??= [];
         $out = [];
 
         foreach ($defaults as $key => $default) {

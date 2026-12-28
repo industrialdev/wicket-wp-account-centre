@@ -63,8 +63,7 @@ final class MutationService
         private ?MembershipRosterWriter $writer = null,
         private $actorRoles = null,
         private $ownerLookup = null,
-    ) {
-    }
+    ) {}
 
     /**
      * Find-a-member search for the Add Member modal.
@@ -185,14 +184,13 @@ final class MutationService
             return new WP_Error('roster_toggle_disabled', __('Assigning security roles is disabled for this roster.', 'wicket-acc'), ['status' => 403]);
         }
 
-        $relationshipType = sanitize_key((string) ($input['relationship_type'] ?? ''));
+        $relationshipType = $this->matchRelationshipType((string) ($input['relationship_type'] ?? ''), $settings);
+
+        if ($relationshipType instanceof WP_Error) {
+            return $relationshipType;
+        }
 
         if ($relationshipType !== '') {
-            $allowed = $this->allowedRelationshipTypes($settings);
-
-            if (!in_array($relationshipType, $allowed, true)) {
-                return new WP_Error('roster_relationship_not_allowed', __('That relationship type is not allowed for this roster.', 'wicket-acc'), ['status' => 400]);
-            }
 
             if (array_key_exists('add_relationships', $settings) && empty($settings['add_relationships'])) {
                 return new WP_Error('roster_toggle_disabled', __('Adding relationships is disabled for this roster.', 'wicket-acc'), ['status' => 403]);
@@ -320,11 +318,13 @@ final class MutationService
                 return new WP_Error('roster_toggle_disabled', __('Editing relationships is disabled for this roster.', 'wicket-acc'), ['status' => 403]);
             }
 
-            $relationshipType = sanitize_key((string) $input['relationship_type']);
+            $matchedType = $this->matchRelationshipType((string) $input['relationship_type'], $settings);
 
-            if ($relationshipType !== '' && !in_array($relationshipType, $this->allowedRelationshipTypes($settings), true)) {
-                return new WP_Error('roster_relationship_not_allowed', __('That relationship type is not allowed for this roster.', 'wicket-acc'), ['status' => 400]);
+            if ($matchedType instanceof WP_Error) {
+                return $matchedType;
             }
+
+            $relationshipType = $matchedType;
 
             // A selection equal to an active type is a no-op: a role-only save
             // that echoes the preselected type must not touch relationships.
@@ -379,9 +379,19 @@ final class MutationService
                 $protected = $this->stringList($settings['protected_relationship_types'] ?? []);
                 $removable = array_values(array_diff($allowed, [$default], $protected));
                 $normalizedRemovable = array_map([$this, 'normalizeRole'], $removable);
+                // Only slugs the writer can manage may ride into the desired
+                // list: updateMemberRelationships rejects unknown types, so
+                // pre-existing tenant relationships outside the allow-list
+                // stay untouched and are not passed.
+                $normalizedAllowed = array_map([$this, 'normalizeRole'], $allowed);
                 $kept = array_values(array_filter(
                     $currentSlugs,
-                    static fn (string $slug): bool => !in_array(strtolower(str_replace([' ', '-'], '_', $slug)), $normalizedRemovable, true)
+                    static function (string $slug) use ($normalizedRemovable, $normalizedAllowed): bool {
+                        $normalized = strtolower(str_replace([' ', '-'], '_', $slug));
+
+                        return in_array($normalized, $normalizedAllowed, true)
+                            && !in_array($normalized, $normalizedRemovable, true);
+                    }
                 ));
                 $desired = array_values(array_unique(array_merge($kept, [$relationshipType])));
 
@@ -456,13 +466,21 @@ final class MutationService
         }
 
         if (is_wp_error($owner)) {
-            return new WP_Error('roster_mutation_failed', __('The member could not be removed right now.', 'wicket-acc'), ['status' => 502]);
-        }
+            // An org with no owner has nobody to protect; any other lookup
+            // failure fails closed.
+            if ($owner->get_error_code() !== 'no_owner') {
+                return new WP_Error('roster_mutation_failed', __('The member could not be removed right now.', 'wicket-acc'), ['status' => 502]);
+            }
+        } else {
+            $ownerUuid = strtolower(trim((string) PermissionHelper::extractOwnerUuid($owner)));
 
-        $ownerGuard = PermissionHelper::guardOwnerRemoval($scoped->uuid(), $personUuid, true);
+            if ($ownerUuid !== '' && $ownerUuid === strtolower($personUuid)) {
+                $roles = array_map([$this, 'normalizeRole'], $this->actorRolesFor($scoped->uuid()));
 
-        if ($ownerGuard instanceof WP_Error) {
-            return new WP_Error($ownerGuard->get_error_code(), $ownerGuard->get_error_message(), ['status' => 403]);
+                if (in_array('membership_owner', array_map([$this, 'normalizeRole'], $this->stringList($member['current_roles'] ?? $member['roles'] ?? [])), true)) {
+                    return new WP_Error('owner_removal_forbidden', __('The organization owner (Primary Member) cannot be removed.', 'wicket-acc'), ['status' => 403]);
+                }
+            }
         }
 
         $strategy = $this->strategyFor($scoped);
@@ -746,6 +764,33 @@ final class MutationService
         }
 
         return self::ROLE_RANK[$role] ?? null;
+    }
+
+    /**
+     * Match a submitted relationship type against the config allow-list,
+     * ignoring case, spaces, and hyphen/underscore differences. Returns the
+     * canonical configured slug, '' when empty, or WP_Error when not allowed.
+     *
+     * @param array<string, mixed> $settings
+     */
+    private function matchRelationshipType(string $submitted, array $settings): string|WP_Error
+    {
+        $submitted = trim($submitted);
+
+        if ($submitted === '') {
+            return '';
+        }
+
+        $normalize = static fn (string $value): string => strtolower(str_replace([' ', '-'], '_', trim($value)));
+        $needle = $normalize($submitted);
+
+        foreach ($this->allowedRelationshipTypes($settings) as $allowed) {
+            if ($normalize($allowed) === $needle) {
+                return $allowed;
+            }
+        }
+
+        return new WP_Error('roster_relationship_not_allowed', __('That relationship type is not allowed for this roster.', 'wicket-acc'), ['status' => 400]);
     }
 
     /**

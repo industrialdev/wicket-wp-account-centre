@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use starfederation\datastar\ServerSentEventGenerator;
 use starfederation\datastar\enums\ElementPatchMode;
+use starfederation\datastar\ServerSentEventGenerator;
 use WicketORM\Helpers\MemberListRefresh;
 use WicketORM\Helpers\PermissionHelper;
 use WicketORM\Services\MembershipService;
@@ -26,7 +26,6 @@ if (!defined('ABSPATH')) {
  * Query params:
  *   org_uuid (string) Organization UUID whose membership seats to re-render.
  */
-
 $request_method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 if ('GET' !== strtoupper((string) $request_method)) {
     return;

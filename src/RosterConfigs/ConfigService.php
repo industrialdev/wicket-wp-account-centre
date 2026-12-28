@@ -232,7 +232,10 @@ final class ConfigService
             );
         }
 
-        return $this->get($id);
+        return $this->get($id) ?? new WP_Error(
+            'roster_config_not_found',
+            __('Config not found.', 'wicket-acc'),
+        );
     }
 
     /**
@@ -627,6 +630,15 @@ final class ConfigService
         // Front-end removal never removes the organization owner.
         $scoped['access']['permissions']['prevent_owner_removal'] = true;
 
+        // Legacy site filters (wicket/org-roster/config) configured the
+        // injected UI. Their policy overrides must not leak into a scoped
+        // roster config: grants and auto-assign roles would bypass the
+        // config allow-list and rank ladder, and the permissions modal
+        // allow/deny lists would drop roles the config allows.
+        $scoped['access']['permissions']['relationship_grants']['enabled'] = false;
+        $scoped['member_management']['addition']['auto_assign_roles'] = [];
+        $scoped['member_management']['permissions_modal'] = [];
+
         $scoped['roster'] = [
             'config_id' => (int) ($config['id'] ?? 0),
             'roster_type' => (string) ($config['roster_type'] ?? ''),
@@ -805,7 +817,10 @@ final class ConfigService
             );
         }
 
-        return $this->get($id);
+        return $this->get($id) ?? new WP_Error(
+            'roster_config_not_found',
+            __('Config not found.', 'wicket-acc'),
+        );
     }
 
     /**
@@ -1126,11 +1141,12 @@ final class ConfigService
             return null;
         }
 
-        if (array_key_exists('custom_css', $developer) && is_string($developer['custom_css'])) {
-            $developer['custom_css'] = SettingsSchema::sanitizeCustomCss($developer['custom_css']);
-        }
+        // Sanitize every submitted developer key the same way the screen
+        // does, so REST writes cannot store "false" as a truthy toggle or
+        // unsanitized config keys/classes.
+        $sanitized = SettingsSchema::sanitizeDeveloperSubmitted($developer);
 
-        return $developer;
+        return array_merge($developer, $sanitized);
     }
 
     /**

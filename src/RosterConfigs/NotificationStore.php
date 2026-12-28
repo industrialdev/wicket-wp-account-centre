@@ -251,6 +251,17 @@ final class NotificationStore
             }
 
             $previousConfigIds = is_array($existing['config_ids'] ?? null) ? $existing['config_ids'] : [];
+            $previousRow = [
+                'name' => $existing['name'],
+                'trigger_type' => $existing['trigger_type'],
+                'sender' => $existing['sender'],
+                'subject' => $existing['subject'],
+                'body' => $existing['body'],
+                'template' => $existing['template'],
+                'enabled' => $existing['enabled'] ? 1 : 0,
+                'scope_all' => $existing['scope_all'] ? 1 : 0,
+                'updated_at' => $existing['updated_at'] ?? $now,
+            ];
 
             $updated = $wpdb->update($this->emailsTable(), $row, ['id' => $id], $formats, ['%d']);
 
@@ -275,6 +286,16 @@ final class NotificationStore
                 $wpdb->delete($this->emailsTable(), ['id' => $id], ['%d']);
             } else {
                 $this->syncConfigScoping($id, $previousConfigIds);
+
+                if (isset($previousRow)) {
+                    $wpdb->update(
+                        $this->emailsTable(),
+                        $previousRow,
+                        ['id' => $id],
+                        ['%s', '%s', '%s', '%s', '%s', '%s', '%d', '%d', '%s'],
+                        ['%d'],
+                    );
+                }
             }
 
             return new WP_Error(

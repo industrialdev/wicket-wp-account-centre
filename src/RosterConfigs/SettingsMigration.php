@@ -174,9 +174,7 @@ final class SettingsMigration
 
     private const LEGACY_HOOKS = ['wicket/org-roster/config', 'wicket/acc/orgman/config'];
 
-    public function __construct(private ?ConfigService $configs = null)
-    {
-    }
+    public function __construct(private ?ConfigService $configs = null) {}
 
     /**
      * Hook the manual admin-post trigger. Call once at plugin boot.

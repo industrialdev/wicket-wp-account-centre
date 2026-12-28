@@ -238,14 +238,14 @@ $me_config = [
 				value=""
 			>
 			<?php
-		    // atts-disabled, not the component disabled mode: its pointer-events-none
-		    // class survives the JS re-enable.
-		    get_component('button', [
-		        'variant' => 'primary',
-		        'label' => esc_html($me_add_label),
-		        'classes' => ['wicket-acc-me__add'],
-		        'atts' => ['id' => esc_attr($me_id) . '-add', 'disabled' => true],
-		    ]); ?>
+	        // atts-disabled, not the component disabled mode: its pointer-events-none
+	        // class survives the JS re-enable.
+	        get_component('button', [
+	            'variant' => 'primary',
+	            'label' => esc_html($me_add_label),
+	            'classes' => ['wicket-acc-me__add'],
+	            'atts' => ['id' => esc_attr($me_id) . '-add', 'disabled' => true],
+	        ]); ?>
 		</div>
 		<p class="wicket-acc-me__create-error" data-me-add-error id="<?php echo esc_attr($me_id); ?>-add-error" hidden></p>
 		<?php if (empty($me_settings['disable_create'])) : ?>
@@ -271,11 +271,11 @@ $me_config = [
 			<?php endif; ?>
 			<p class="wicket-acc-me__create-error" data-me-create-error id="<?php echo esc_attr($me_id); ?>-create-error" hidden></p>
 			<?php get_component('button', [
-		        'variant' => 'primary',
-		        'label' => esc_html__('Create', 'wicket-acc'),
-		        'classes' => ['wicket-acc-me__create-submit'],
-		        'atts' => ['id' => esc_attr($me_id) . '-create-submit'],
-		    ]); ?>
+			    'variant' => 'primary',
+			    'label' => esc_html__('Create', 'wicket-acc'),
+			    'classes' => ['wicket-acc-me__create-submit'],
+			    'atts' => ['id' => esc_attr($me_id) . '-create-submit'],
+			]); ?>
 		</div>
 		<?php endif; ?>
 		<?php
@@ -312,16 +312,16 @@ $me_config = [
 		        ob_start(); ?>
 		<div class="wicket-acc-me__confirm-footer">
 			<?php get_component('button', [
-		        'variant' => 'secondary',
-		        'label' => esc_html__('Cancel', 'wicket-acc'),
-		        'atts' => ['id' => esc_attr($me_id) . '-confirm-cancel'],
-		    ]); ?>
+			    'variant' => 'secondary',
+			    'label' => esc_html__('Cancel', 'wicket-acc'),
+			    'atts' => ['id' => esc_attr($me_id) . '-confirm-cancel'],
+			]); ?>
 			<?php get_component('button', [
-		        'variant' => 'secondary',
-		        'label' => esc_html($me_end_label),
-		        'classes' => ['wicket-acc-me__confirm-end'],
-		        'atts' => ['id' => esc_attr($me_id) . '-confirm-end'],
-		    ]); ?>
+			    'variant' => 'secondary',
+			    'label' => esc_html($me_end_label),
+			    'classes' => ['wicket-acc-me__confirm-end'],
+			    'atts' => ['id' => esc_attr($me_id) . '-confirm-end'],
+			]); ?>
 		</div>
 		<?php
 		        $me_confirm_footer = ob_get_clean();

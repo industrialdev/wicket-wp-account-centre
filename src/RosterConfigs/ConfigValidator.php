@@ -21,9 +21,7 @@ defined('ABSPATH') || exit;
  */
 final class ConfigValidator
 {
-    public function __construct(private ?MdpLookup $lookup = null)
-    {
-    }
+    public function __construct(private ?MdpLookup $lookup = null) {}
 
     /**
      * Blocking mismatch warnings.

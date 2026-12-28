@@ -28,7 +28,6 @@
  * @var string $button_style
  * @var bool   $hb_sample
  */
-
 $is_editor_preview = !empty($hb_sample)
     || (defined('REST_REQUEST') && REST_REQUEST && (($_GET['context'] ?? '') === 'edit'));
 
@@ -60,6 +59,12 @@ $rm_config = (new WicketAcc\RosterConfigs\ConfigService())->get($rm_config_id);
 
 // Draft configs render nowhere; archived and unpublished refuse selection.
 if (!is_array($rm_config) || ($rm_config['status'] ?? '') !== WicketAcc\RosterConfigs\ConfigService::STATUS_PUBLISHED) {
+    return;
+}
+
+// Groups configs have no front-end block support yet: state and mutations
+// refuse them, so render nothing instead of a shell that always errors.
+if ((string) ($rm_config['roster_type'] ?? '') === WicketAcc\RosterConfigs\ConfigService::TYPE_GROUPS) {
     return;
 }
 
@@ -109,7 +114,14 @@ $rm_org_lookup_failed = false;
 if ($rm_viewer !== '' && class_exists('WicketORM\Services\OrganizationService') && function_exists('wicket_api_client')) {
     try {
         $rm_orgs = (new WicketORM\Services\OrganizationService())->getUserOrganizations($rm_viewer);
-    } catch (\Throwable) {
+    } catch (Throwable) {
+        $rm_orgs = [];
+        $rm_org_lookup_failed = true;
+    }
+
+    // getUserOrganizations() returns an ['error' => ...] array on API failure
+    // instead of throwing; treat it as a lookup failure, not "no orgs".
+    if (is_array($rm_orgs) && isset($rm_orgs['error'])) {
         $rm_orgs = [];
         $rm_org_lookup_failed = true;
     }
@@ -127,7 +139,7 @@ if ($rm_viewer !== '' && class_exists('WicketORM\Services\OrganizationService') 
 
         try {
             $rm_membership_uuid = (string) ((new WicketORM\Services\OrganizationService())->getMembershipUuid($rm_org_id) ?? '');
-        } catch (\Throwable) {
+        } catch (Throwable) {
             $rm_membership_uuid = '';
         }
 
@@ -312,7 +324,7 @@ $rm_config_json = [
     data-labels="<?php echo esc_attr((string) wp_json_encode($rm_labels, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)); ?>"
     data-roster-config="<?php echo esc_attr((string) wp_json_encode($rm_config_json, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)); ?>">
     <?php if ($rm_css !== '') : ?>
-        <style><?php echo wp_strip_all_tags($rm_css); // phpcs:ignore WordPress.Security.EscapeOutput -- sanitized at output. ?></style>
+        <style><?php echo wp_strip_all_tags($rm_css); // phpcs:ignore WordPress.Security.EscapeOutput -- sanitized at output.?></style>
     <?php endif; ?>
 
     <h2 class="wicket-acc-roster__title"><?php echo esc_html($rm_title); ?></h2>

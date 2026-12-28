@@ -74,8 +74,7 @@ class NotificationDispatcher
         private $tagResolver = null,
         private $queue = null,
         private $mailer = null,
-    ) {
-    }
+    ) {}
 
     /**
      * Hook the notify action and the queued send handler.
@@ -264,7 +263,7 @@ class NotificationDispatcher
             $body = wp_kses($body, self::emailAllowedHtml());
 
             if ((string) ($email['template'] ?? NotificationStore::TEMPLATE_PLAIN) === NotificationStore::TEMPLATE_WOOCOMMERCE) {
-                $body = $this->wrapWooCommerce($subject, $body);
+                $body = $this->wrapWooCommerce(esc_html($subject), $body);
             }
 
             $headers = [
@@ -694,7 +693,12 @@ class NotificationDispatcher
             return $value;
         }
 
-        return (string) date_i18n(get_option('date_format') ?: 'Y-m-d', $ts);
+        $format = get_option('date_format') ?: 'Y-m-d';
+
+        // MDP timestamps are UTC; wp_date formats in the site timezone.
+        return function_exists('wp_date')
+            ? (string) wp_date($format, $ts)
+            : (string) gmdate($format, $ts);
     }
 
     /**
@@ -712,7 +716,10 @@ class NotificationDispatcher
             if ($escape) {
                 $value = esc_html($value);
             } else {
-                $value = wp_specialchars_decode(wp_strip_all_tags($value), ENT_QUOTES);
+                // Subject tags: strip tags and line breaks, keep text plain
+                // (no entity decode: the WooCommerce heading is HTML).
+                $value = wp_strip_all_tags($value, true);
+                $value = str_replace(["\r", "\n", "\0"], ' ', $value);
             }
 
             $map['{{' . $tag . '}}'] = $value;
