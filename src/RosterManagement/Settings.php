@@ -221,6 +221,72 @@ final class Settings
 
     private const MAX_RESULTS_PER_PAGE = 100;
 
+    private const HMAC_CONTEXT = 'wicket-acc/roster-management/settings';
+
+    private const TOKEN_VERSION = 'rm1';
+
+    /**
+     * HMAC-sign the resolved settings bound to the config id, org UUID, and
+     * viewer person UUID. The token never verifies for another config, org,
+     * or viewer.
+     *
+     * @param array<string, mixed> $resolved
+     */
+    public static function sign(array $resolved, string $configId, string $orgUuid, string $viewerUuid): string
+    {
+        $orgUuid = strtolower(trim($orgUuid));
+        $viewerUuid = strtolower(trim($viewerUuid));
+
+        $payload = self::TOKEN_VERSION . "\0" . $configId . "\0" . $orgUuid . "\0" . $viewerUuid . "\0"
+            . self::canonicalPayload($resolved);
+
+        return self::TOKEN_VERSION . '.' . hash_hmac('sha256', self::HMAC_CONTEXT . "\0" . $payload, wp_salt('auth'));
+    }
+
+    /**
+     * Verify an embedded settings token against the resolved settings and the
+     * bound config id, org UUID, and viewer person UUID.
+     *
+     * @param array<string, mixed> $resolved
+     */
+    public static function verify(string $token, array $resolved, string $configId, string $orgUuid, string $viewerUuid): bool
+    {
+        if ($token === '') {
+            return false;
+        }
+
+        $orgUuid = strtolower(trim($orgUuid));
+        $viewerUuid = strtolower(trim($viewerUuid));
+
+        return hash_equals(self::sign($resolved, $configId, $orgUuid, $viewerUuid), $token);
+    }
+
+    private static function canonicalPayload(array $resolved): string
+    {
+        $copy = $resolved;
+        self::sortRecursive($copy);
+
+        $encoded = wp_json_encode($copy);
+
+        return $encoded === false ? '' : (string) $encoded;
+    }
+
+    private static function sortRecursive(array &$array): void
+    {
+        ksort($array);
+
+        foreach ($array as &$value) {
+            if (is_array($value)) {
+                self::sortRecursive($value);
+            }
+        }
+        unset($value);
+
+        if (array_is_list($array) && !in_array(false, array_map('is_scalar', $array), true)) {
+            sort($array);
+        }
+    }
+
     private static function resolveNumber(mixed $value, int $default): int
     {
         if (!is_numeric($value)) {

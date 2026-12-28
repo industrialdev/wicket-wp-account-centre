@@ -27,6 +27,10 @@
 		flex-wrap: wrap;
 		gap: 8px;
 		margin: 0 0 14px;
+
+		&[hidden] {
+			display: none;
+		}
 	}
 
 	.wicket-acc-roster__search-input {
@@ -92,6 +96,53 @@
 		background: transparent;
 		color: var(--wacc-roster-accent);
 		text-decoration: underline;
+	}
+
+	.wicket-acc-roster__org {
+		margin: 0 0 12px;
+	}
+
+	.wicket-acc-roster__org-select {
+		min-height: 36px;
+		padding: 6px 10px;
+		border: 1px solid var(--wacc-roster-border);
+		border-radius: var(--wacc-roster-radius);
+		background: var(--wacc-roster-surface);
+	}
+
+	.wicket-acc-roster__card-name {
+		display: block;
+		margin-bottom: 4px;
+	}
+
+	.wicket-acc-roster__card-toggle {
+		margin-top: 6px;
+	}
+
+	.wicket-acc-roster__card-details {
+		margin-top: 8px;
+		display: grid;
+		gap: 4px;
+
+		&[hidden] {
+			display: none;
+		}
+	}
+
+	.wicket-acc-roster__card-field {
+		color: var(--wacc-roster-muted);
+		font-size: 0.95em;
+	}
+
+	.wicket-acc-roster__pagination {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		margin-top: 12px;
+
+		&[hidden] {
+			display: none;
+		}
 	}
 
 	.wicket-acc-roster__live {

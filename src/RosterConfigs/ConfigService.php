@@ -402,12 +402,51 @@ final class ConfigService
      *
      * @return OrgScopedConfig|WP_Error|null
      */
-    public function forOrg(string $uuid): OrgScopedConfig|WP_Error|null
+    public function forOrg(string $uuid, ?int $configId = null): OrgScopedConfig|WP_Error|null
     {
         $uuid = strtolower(trim($uuid));
 
         if ($uuid === '' || !wp_is_uuid($uuid) || $uuid === '00000000-0000-0000-0000-000000000000') {
             return null;
+        }
+
+        // A block-selected config id drives the front end (plan: the block's
+        // config drives the render; the binding drives sync and admin). The
+        // config must still be published.
+        if ($configId !== null && $configId <= 0) {
+            return new WP_Error(
+                'roster_config_unusable',
+                __('The selected roster configuration is not usable.', 'wicket-acc'),
+            );
+        }
+
+        if ($configId !== null) {
+            $config = $this->get($configId);
+
+            if ($config === null || $config['status'] !== self::STATUS_PUBLISHED) {
+                return new WP_Error(
+                    'roster_config_unusable',
+                    __('The selected roster configuration is not published.', 'wicket-acc'),
+                );
+            }
+
+            $kind = $config['roster_type'] === self::TYPE_GROUPS ? 'group' : 'org';
+            $strategyName = $this->strategyNameForType((string) $config['roster_type']);
+            $base = $this->buildScopedConfig($config, $strategyName, $uuid, $kind);
+            $scoped = apply_filters('wicket/roster-config/resolve', $base, $uuid);
+
+            if ($scoped === null) {
+                return null;
+            }
+
+            if (!is_array($scoped)) {
+                $scoped = $base;
+            }
+
+            $scopedStrategy = $scoped['membership']['strategy'] ?? null;
+            $scopedStrategy = is_string($scopedStrategy) && $scopedStrategy !== '' ? $scopedStrategy : $strategyName;
+
+            return new OrgScopedConfig($uuid, $kind, $scoped, $this->strategyForName($scopedStrategy, $scoped), $config);
         }
 
         $binding = $this->bindingForOrg($uuid);

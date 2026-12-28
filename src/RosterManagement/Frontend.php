@@ -64,7 +64,22 @@ final class Frontend
             wp_enqueue_style(self::STYLE_HANDLE);
         }
 
-        // M5 adds the front-end runtime script here. The editor canvas never
-        // loads a runtime: it renders the sample preview only.
+        // The editor canvas never loads a runtime: it renders the sample
+        // preview only.
+        if (defined('REST_REQUEST') && REST_REQUEST) {
+            return;
+        }
+
+        $jsPath = WICKET_ACC_PATH . 'assets/js/wicket-acc-roster-management.js';
+
+        if (file_exists($jsPath)) {
+            wp_enqueue_script(
+                'wicket-acc-roster-management-js',
+                WICKET_ACC_URL . 'assets/js/wicket-acc-roster-management.js',
+                ['wp-api-fetch', 'wp-dom-ready'],
+                (string) filemtime($jsPath),
+                true
+            );
+        }
     }
 }

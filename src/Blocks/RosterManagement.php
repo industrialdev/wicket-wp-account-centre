@@ -41,6 +41,7 @@ class RosterManagement
     {
         add_action('init', [\WicketAcc\RosterManagement\Frontend::class, 'registerStyle']);
         add_action('init', [$this, 'registerBlock'], 9);
+        add_action('rest_api_init', [new \WicketAcc\RosterManagement\RestController(), 'registerRoutes']);
     }
 
     public function registerBlock(): void

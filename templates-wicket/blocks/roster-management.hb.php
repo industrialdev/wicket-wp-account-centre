@@ -97,6 +97,71 @@ $rm_labels = [
 
 WicketAcc\RosterManagement\Frontend::boot();
 
+// Viewer and org selector: the viewer's managed organizations, each option
+// carrying its own signed payload (config id + org UUID + viewer UUID +
+// settings). A token for one org never verifies for another.
+$rm_viewer = WicketAcc\RosterManagement\Access::blockedSession()
+    ? ''
+    : WicketAcc\RosterManagement\Access::viewerUuid();
+$rm_org_options = [];
+$rm_org_lookup_failed = false;
+
+if ($rm_viewer !== '' && class_exists('WicketORM\Services\OrganizationService') && function_exists('wicket_api_client')) {
+    try {
+        $rm_orgs = (new WicketORM\Services\OrganizationService())->getUserOrganizations($rm_viewer);
+    } catch (\Throwable) {
+        $rm_orgs = [];
+        $rm_org_lookup_failed = true;
+    }
+
+    foreach ((is_array($rm_orgs) ? $rm_orgs : []) as $rm_org) {
+        $rm_org_id = strtolower((string) ($rm_org['id'] ?? ''));
+
+        if ($rm_org_id === '' || !wp_is_uuid($rm_org_id)) {
+            continue;
+        }
+
+        if (!WicketORM\Helpers\PermissionHelper::can_edit_members($rm_org_id)) {
+            continue;
+        }
+
+        try {
+            $rm_membership_uuid = (string) ((new WicketORM\Services\OrganizationService())->getMembershipUuid($rm_org_id) ?? '');
+        } catch (\Throwable) {
+            $rm_membership_uuid = '';
+        }
+
+        if ($rm_membership_uuid === '') {
+            continue;
+        }
+
+        $rm_org_options[] = [
+            'org_uuid' => $rm_org_id,
+            'membership_uuid' => $rm_membership_uuid,
+            'name' => (string) ($rm_org['org_name'] ?? $rm_org_id),
+            'token' => WicketAcc\RosterManagement\Settings::sign(
+                $rm_settings,
+                (string) $rm_config_id,
+                $rm_org_id,
+                $rm_viewer
+            ),
+        ];
+    }
+}
+
+// Site filter: lets a site (and tests) supply the org options list. Each
+// option needs org_uuid, name, and a token signed for this viewer/config.
+// Blocked payment sessions never receive options or tokens.
+if (!WicketAcc\RosterManagement\Access::blockedSession()) {
+    $rm_org_options = apply_filters(
+        'wicket/roster-management/org-options',
+        $rm_org_options,
+        $rm_viewer,
+        (string) $rm_config_id,
+        $rm_settings
+    );
+}
+
 $rm_button_class = 'wicket-acc-roster__button wicket-acc-roster__button--' . sanitize_html_class($rm_settings['button_style']);
 $rm_empty_url = esc_url($rm_settings['empty_state_link_url']);
 $rm_empty_link = $rm_settings['empty_state_link_text'] !== '' && $rm_empty_url !== '';
@@ -104,6 +169,49 @@ $rm_max_url = esc_url($rm_settings['max_assignment_link_url']);
 $rm_max_link = $rm_settings['max_assignment_link_text'] !== '' && $rm_max_url !== '';
 $rm_css = $rm_custom ? WicketAcc\RosterConfigs\SettingsSchema::sanitizeCustomCss((string) ($rm_dev['custom_css'] ?? '')) : '';
 $rm_search_id = wp_unique_id('wicket-roster-search-');
+
+// Every UI string renders server-side in one config attribute; the script
+// only paints.
+$rm_strings = [
+    'search_label' => __('Search members', 'wicket-acc'),
+    'search_placeholder' => __('Search members', 'wicket-acc'),
+    'search_button' => __('Search', 'wicket-acc'),
+    'loading' => __('Loading roster…', 'wicket-acc'),
+    'load_error' => __('The roster could not be loaded. Try again.', 'wicket-acc'),
+    'empty' => $rm_settings['empty_state_message'],
+    'max_assignment' => $rm_settings['max_assignment_message'] !== ''
+        ? $rm_settings['max_assignment_message']
+        : __('This roster has reached its seat limit.', 'wicket-acc'),
+    'previous' => __('Previous', 'wicket-acc'),
+    'next' => __('Next', 'wicket-acc'),
+    /* translators: 1: current page, 2: total pages. */
+    'page_status' => __('Page %1$d of %2$d', 'wicket-acc'),
+    'show_details' => __('Show details', 'wicket-acc'),
+    'hide_details' => __('Hide details', 'wicket-acc'),
+    'no_orgs' => __('No organizations are available for you to manage.', 'wicket-acc'),
+    'orgs_error' => __('The organization list could not be loaded right now.', 'wicket-acc'),
+    'no_results' => __('No members match your search.', 'wicket-acc'),
+    /* translators: %d: number of members. */
+    'updated' => __('Roster updated. %d members shown.', 'wicket-acc'),
+    'fields' => [
+        'name' => __('Name', 'wicket-acc'),
+        'email' => __('Email', 'wicket-acc'),
+        'phone' => __('Phone', 'wicket-acc'),
+        'roles' => __('Security Roles', 'wicket-acc'),
+        'relationship_type' => __('Relationship Type', 'wicket-acc'),
+        'start_date' => __('Start Date', 'wicket-acc'),
+        'end_date' => __('End Date', 'wicket-acc'),
+        'employer' => __('Employer', 'wicket-acc'),
+        'tier' => __('Membership Tier', 'wicket-acc'),
+        'membership_end_date' => __('Membership End Date', 'wicket-acc'),
+    ],
+];
+$rm_config_json = [
+    'config_id' => (string) $rm_config_id,
+    'settings' => $rm_settings,
+    'labels' => $rm_labels,
+    'strings' => $rm_strings,
+];
 ?>
 <div class="<?php echo esc_attr(implode(' ', $rm_classes)); ?>"
     data-config-id="<?php echo esc_attr((string) $rm_config_id); ?>"
@@ -112,16 +220,38 @@ $rm_search_id = wp_unique_id('wicket-roster-search-');
     data-results-per-page="<?php echo esc_attr((string) $rm_settings['results_per_page']); ?>"
     data-card-default-state="<?php echo esc_attr($rm_settings['card_default_state']); ?>"
     data-card-fields="<?php echo esc_attr(implode(',', $rm_settings['card_fields'])); ?>"
-    data-labels="<?php echo esc_attr((string) wp_json_encode($rm_labels)); ?>">
+    data-labels="<?php echo esc_attr((string) wp_json_encode($rm_labels, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)); ?>"
+    data-roster-config="<?php echo esc_attr((string) wp_json_encode($rm_config_json, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)); ?>">
     <?php if ($rm_css !== '') : ?>
         <style><?php echo wp_strip_all_tags($rm_css); // phpcs:ignore WordPress.Security.EscapeOutput -- sanitized at output. ?></style>
     <?php endif; ?>
 
     <h2 class="wicket-acc-roster__title"><?php echo esc_html($rm_title); ?></h2>
 
-    <p class="wicket-acc-roster__live" aria-live="polite"></p>
+    <p class="wicket-acc-roster__live" role="status" aria-atomic="true"></p>
 
-    <?php if ($rm_settings['display_search']) : ?>
+    <?php if ($rm_org_options === []) : ?>
+        <p class="wicket-acc-roster__message wicket-acc-roster__no-orgs">
+            <?php echo esc_html($rm_org_lookup_failed ? $rm_strings['orgs_error'] : $rm_strings['no_orgs']); ?>
+        </p>
+    <?php else : ?>
+        <?php $rm_org_select_id = wp_unique_id('wicket-roster-org-'); ?>
+        <div class="wicket-acc-roster__org">
+            <label class="screen-reader-text" for="<?php echo esc_attr($rm_org_select_id); ?>">
+                <?php esc_html_e('Organization', 'wicket-acc'); ?>
+            </label>
+            <select class="wicket-acc-roster__org-select" id="<?php echo esc_attr($rm_org_select_id); ?>">
+                <?php foreach ($rm_org_options as $rm_opt) : ?>
+                    <option value="<?php echo esc_attr($rm_opt['org_uuid']); ?>"
+                        data-token="<?php echo esc_attr($rm_opt['token']); ?>">
+                        <?php echo esc_html($rm_opt['name']); ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+    <?php endif; ?>
+
+    <?php if ($rm_org_options !== [] && $rm_settings['display_search']) : ?>
         <form class="wicket-acc-roster__search" role="search" method="get">
             <label class="screen-reader-text" for="<?php echo esc_attr($rm_search_id); ?>">
                 <?php esc_html_e('Search members', 'wicket-acc'); ?>
@@ -129,6 +259,7 @@ $rm_search_id = wp_unique_id('wicket-roster-search-');
             <input type="search" class="wicket-acc-roster__search-input"
                 id="<?php echo esc_attr($rm_search_id); ?>"
                 name="wicket_roster_search"
+                minlength="2"
                 placeholder="<?php echo esc_attr__('Search members', 'wicket-acc'); ?>" />
             <button type="submit" class="<?php echo esc_attr($rm_button_class); ?>">
                 <?php echo esc_html__('Search', 'wicket-acc'); ?>
@@ -136,27 +267,41 @@ $rm_search_id = wp_unique_id('wicket-roster-search-');
         </form>
     <?php endif; ?>
 
-    <?php if (!$rm_settings['empty_state_hide']) : ?>
-        <p class="wicket-acc-roster__message wicket-acc-roster__empty" hidden>
-            <?php echo esc_html($rm_settings['empty_state_message']); ?>
-            <?php if ($rm_empty_link) : ?>
-                <a class="<?php echo esc_attr($rm_button_class); ?>" href="<?php echo esc_url($rm_empty_url); ?>">
-                    <?php echo esc_html($rm_settings['empty_state_link_text']); ?>
-                </a>
-            <?php endif; ?>
-        </p>
-    <?php endif; ?>
+    <?php if ($rm_org_options !== []) : ?>
+        <p class="wicket-acc-roster__message wicket-acc-roster__error" data-roster-error hidden></p>
 
-    <?php if ($rm_settings['max_assignment_message'] !== '' && !$rm_settings['max_assignment_hide']) : ?>
-        <p class="wicket-acc-roster__message wicket-acc-roster__max" hidden>
-            <?php echo esc_html($rm_settings['max_assignment_message']); ?>
-            <?php if ($rm_max_link) : ?>
-                <a class="<?php echo esc_attr($rm_button_class); ?>" href="<?php echo esc_url($rm_max_url); ?>">
-                    <?php echo esc_html($rm_settings['max_assignment_link_text']); ?>
-                </a>
-            <?php endif; ?>
-        </p>
-    <?php endif; ?>
+        <?php if (!$rm_settings['empty_state_hide']) : ?>
+            <p class="wicket-acc-roster__message wicket-acc-roster__empty" hidden>
+                <span data-roster-message-text><?php echo esc_html($rm_settings['empty_state_message']); ?></span>
+                <?php if ($rm_empty_link) : ?>
+                    <a class="<?php echo esc_attr($rm_button_class); ?>" href="<?php echo esc_url($rm_empty_url); ?>">
+                        <?php echo esc_html($rm_settings['empty_state_link_text']); ?>
+                    </a>
+                <?php endif; ?>
+            </p>
+        <?php endif; ?>
 
-    <ul class="wicket-acc-roster__list" data-roster-list></ul>
+        <?php if (!$rm_settings['max_assignment_hide']) : ?>
+            <p class="wicket-acc-roster__message wicket-acc-roster__max" hidden>
+                <span data-roster-message-text><?php echo esc_html($rm_settings['max_assignment_message'] !== '' ? $rm_settings['max_assignment_message'] : $rm_strings['max_assignment']); ?></span>
+                <?php if ($rm_max_link) : ?>
+                    <a class="<?php echo esc_attr($rm_button_class); ?>" href="<?php echo esc_url($rm_max_url); ?>">
+                        <?php echo esc_html($rm_settings['max_assignment_link_text']); ?>
+                    </a>
+                <?php endif; ?>
+            </p>
+        <?php endif; ?>
+
+        <ul class="wicket-acc-roster__list" data-roster-list></ul>
+
+        <nav class="wicket-acc-roster__pagination" data-roster-pagination aria-label="<?php esc_attr_e('Roster pagination', 'wicket-acc'); ?>" hidden>
+            <button type="button" class="wicket-acc-roster__button wicket-acc-roster__page-prev" data-roster-prev disabled>
+                <?php echo esc_html($rm_strings['previous']); ?>
+            </button>
+            <span class="wicket-acc-roster__page-status" data-roster-page-status></span>
+            <button type="button" class="wicket-acc-roster__button wicket-acc-roster__page-next" data-roster-next disabled>
+                <?php echo esc_html($rm_strings['next']); ?>
+            </button>
+        </nav>
+    <?php endif; ?>
 </div>
