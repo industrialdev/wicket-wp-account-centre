@@ -98,14 +98,30 @@ class RosterManagement
         // a raw select value when the options are empty, while a non-empty
         // list coerces unknown values to its first entry. The template then
         // validates the config id and published status itself.
-        if (!is_admin() && !(defined('REST_REQUEST') && REST_REQUEST)) {
+        $servingRest = (defined('REST_REQUEST') && REST_REQUEST)
+            || (function_exists('wp_is_serving_rest_request') && wp_is_serving_rest_request())
+            || (isset($_SERVER['REQUEST_URI']) && strpos((string) $_SERVER['REQUEST_URI'], '/wp-json/') !== false);
+
+        if (!is_admin() && !$servingRest) {
             return [];
+        }
+
+        // Before the migrator ran (fresh upgrade), the configs table may not
+        // exist yet: return only the placeholder rather than a DB error.
+        if (get_option(\WicketAcc\RosterConfigs\Migrator::DB_VERSION_OPTION, '') !== \WicketAcc\RosterConfigs\Migrator::DB_VERSION) {
+            return ['' => __('Select a configuration', 'wicket-acc')];
         }
 
         $options = ['' => __('Select a configuration', 'wicket-acc')];
         $service = new ConfigService();
 
         foreach ($service->all(['statuses' => [ConfigService::STATUS_PUBLISHED]]) as $config) {
+            // Groups configs cannot render through this block (state and
+            // mutations refuse them): never offer them in the inspector.
+            if ((string) ($config['roster_type'] ?? '') === ConfigService::TYPE_GROUPS) {
+                continue;
+            }
+
             $options[(string) $config['id']] = (string) $config['name'];
         }
 

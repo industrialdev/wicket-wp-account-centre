@@ -62,6 +62,7 @@ final class MutationService
         private $strategyFactory = null,
         private ?MembershipRosterWriter $writer = null,
         private $actorRoles = null,
+        private $ownerLookup = null,
     ) {
     }
 
@@ -310,6 +311,9 @@ final class MutationService
         }
 
         $relationshipType = '';
+        $currentSlugs = is_array($member['relationship_slugs'] ?? null)
+            ? array_values(array_filter(array_map('strval', $member['relationship_slugs'])))
+            : [];
 
         if ($hasRelationship) {
             if (array_key_exists('add_relationships', $settings) && empty($settings['add_relationships'])) {
@@ -322,14 +326,23 @@ final class MutationService
                 return new WP_Error('roster_relationship_not_allowed', __('That relationship type is not allowed for this roster.', 'wicket-acc'), ['status' => 400]);
             }
 
-            $protected = $this->stringList($settings['protected_relationship_types'] ?? []);
-            $currentSlugs = is_array($member['relationship_slugs'] ?? null) ? array_map('strval', $member['relationship_slugs']) : [];
+            // A selection equal to an active type is a no-op: a role-only save
+            // that echoes the preselected type must not touch relationships.
+            if ($relationshipType !== '' && in_array($relationshipType, $currentSlugs, true)) {
+                $relationshipType = '';
+            }
 
-            if (
-                ($relationshipType !== '' && in_array($relationshipType, $protected, true))
-                || array_intersect($currentSlugs, $protected) !== []
-            ) {
-                return new WP_Error('roster_relationship_protected', __('A protected relationship type cannot be changed from the front end.', 'wicket-acc'), ['status' => 403]);
+            if ($relationshipType !== '') {
+                $protected = $this->stringList($settings['protected_relationship_types'] ?? []);
+                $protected = array_map([$this, 'normalizeRole'], $protected);
+                $normalizedCurrent = array_map([$this, 'normalizeRole'], $currentSlugs);
+
+                if (
+                    in_array($this->normalizeRole($relationshipType), $protected, true)
+                    || array_intersect($normalizedCurrent, $protected) !== []
+                ) {
+                    return new WP_Error('roster_relationship_protected', __('A protected relationship type cannot be changed from the front end.', 'wicket-acc'), ['status' => 403]);
+                }
             }
         }
 
@@ -358,17 +371,37 @@ final class MutationService
             }
 
             if ($hasRelationship && $relationshipType !== '') {
-                $result = $writer->updateMemberRelationship($personUuid, $scoped->uuid(), $relationshipType);
+                // Parallel relationship model (main #82): swap the manageable
+                // non-default, non-protected types for the selected one, never
+                // touching the default or protected connections.
+                $allowed = $this->allowedRelationshipTypes($settings);
+                $default = trim((string) ($settings['relationship_type'] ?? ''));
+                $protected = $this->stringList($settings['protected_relationship_types'] ?? []);
+                $removable = array_values(array_diff($allowed, [$default], $protected));
+                $normalizedRemovable = array_map([$this, 'normalizeRole'], $removable);
+                $kept = array_values(array_filter(
+                    $currentSlugs,
+                    static fn (string $slug): bool => !in_array(strtolower(str_replace([' ', '-'], '_', $slug)), $normalizedRemovable, true)
+                ));
+                $desired = array_values(array_unique(array_merge($kept, [$relationshipType])));
+
+                $result = $writer->updateMemberRelationships($personUuid, $scoped->uuid(), $currentSlugs, $desired);
 
                 if ($result instanceof WP_Error) {
                     return $this->wrapError($result);
                 }
+
+                if (is_array($result) && !empty($result['errors'])) {
+                    return new WP_Error('roster_mutation_failed', __('The member could not be updated right now.', 'wicket-acc'), ['status' => 502]);
+                }
             }
         } catch (\Throwable) {
             return new WP_Error('roster_mutation_failed', __('The member could not be updated right now.', 'wicket-acc'), ['status' => 502]);
+        } finally {
+            // Invalidate after every attempted write so a partial failure never
+            // leaves a stale roster cache.
+            $this->invalidateCache($membershipUuid, $scoped->uuid(), $personUuid);
         }
-
-        $this->invalidateCache($membershipUuid, $scoped->uuid(), $personUuid);
 
         return $this->boundedReread($scoped, $membershipUuid, $personUuid, ['updated' => true]);
     }
@@ -411,7 +444,21 @@ final class MutationService
             return $targetRankError;
         }
 
-        // Owner removal keeps going through the WicketORM guard, fail closed.
+        // Owner removal keeps going through the WicketORM guard. The shared
+        // guard returns null when the owner lookup fails, so the front-end
+        // path re-checks here and fails closed.
+        try {
+            $owner = $this->ownerLookup !== null
+                ? ($this->ownerLookup)($scoped->uuid())
+                : (new OrganizationService())->getOrganizationOwner($scoped->uuid());
+        } catch (\Throwable) {
+            return new WP_Error('roster_mutation_failed', __('The member could not be removed right now.', 'wicket-acc'), ['status' => 502]);
+        }
+
+        if (is_wp_error($owner)) {
+            return new WP_Error('roster_mutation_failed', __('The member could not be removed right now.', 'wicket-acc'), ['status' => 502]);
+        }
+
         $ownerGuard = PermissionHelper::guardOwnerRemoval($scoped->uuid(), $personUuid, true);
 
         if ($ownerGuard instanceof WP_Error) {
@@ -428,13 +475,14 @@ final class MutationService
             ]);
         } catch (\Throwable) {
             return new WP_Error('roster_mutation_failed', __('The member could not be removed right now.', 'wicket-acc'), ['status' => 502]);
+        } finally {
+            $this->invalidateCache($membershipUuid, $scoped->uuid(), $personUuid);
         }
 
         if ($result instanceof WP_Error) {
             return $this->wrapError($result);
         }
 
-        $this->invalidateCache($membershipUuid, $scoped->uuid(), $personUuid);
         $matched = $this->notifyMemberAction($scoped, $personUuid, 'member_removed', $membershipUuid);
 
         return [
@@ -553,7 +601,10 @@ final class MutationService
             }
         }
 
-        return $roles;
+        // Return normalized slugs so the writer compares apples with apples
+        // (a configured display name like "Membership Manager" becomes its
+        // MDP slug before the diff).
+        return array_values(array_unique(array_filter(array_map([$this, 'normalizeRole'], $roles))));
     }
 
     /**
@@ -623,10 +674,8 @@ final class MutationService
             $rank = $this->roleRank((string) $role, $scopedConfig);
 
             if ($rank === null) {
-                if (!in_array($this->normalizeRole((string) $role), $actorRoles, true)) {
-                    return new WP_Error('roster_target_above_rank', __('You cannot change a member with a role above your own role rank.', 'wicket-acc'), ['status' => 403]);
-                }
-
+                // Unmapped roles (custom tenant roles) carry no rank and must
+                // not block edits or removals of an otherwise lower member.
                 continue;
             }
 
@@ -880,7 +929,28 @@ final class MutationService
             $data['status'] = 422;
         }
 
-        return new WP_Error($error->get_error_code(), $error->get_error_message(), $data);
+        $status = (int) $data['status'];
+        $code = (string) $error->get_error_code();
+
+        // Strategy and writer errors can carry exception text or API detail.
+        // Expose only our own roster_* validation errors; log the rest and
+        // answer with a generic message.
+        if ($status >= 500 || strpos($code, 'roster_') !== 0) {
+            if (function_exists('Wicket') && class_exists('\\WicketWP\\Log')) {
+                \Wicket()->log()->warning('roster mutation error: ' . $error->get_error_message(), [
+                    'source' => 'wicket-acc',
+                    'code' => $code,
+                ]);
+            }
+
+            return new WP_Error(
+                $status >= 500 ? 'roster_mutation_failed' : $code,
+                __('The action could not be completed. Try again.', 'wicket-acc'),
+                ['status' => $status],
+            );
+        }
+
+        return new WP_Error($code, $error->get_error_message(), $data);
     }
 
     private function membershipForOrg(string $orgUuid): string

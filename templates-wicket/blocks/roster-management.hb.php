@@ -251,7 +251,8 @@ foreach ((array) ($rm_cfg['security_roles'] ?? []) as $rm_role_item) {
     }
 }
 
-$rm_allowed_roles = array_values(array_unique($rm_allowed_roles));
+$rm_normalize_role = static fn (string $role): string => strtolower(str_replace([' ', '-'], '_', trim($role)));
+$rm_allowed_roles = array_values(array_unique(array_filter(array_map($rm_normalize_role, $rm_allowed_roles))));
 
 $rm_allowed_relationships = [];
 

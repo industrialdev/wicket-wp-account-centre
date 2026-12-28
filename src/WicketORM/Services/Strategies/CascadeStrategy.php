@@ -604,8 +604,13 @@ class CascadeStrategy implements RosterManagementStrategy
             // End every active person-to-organization connection except the
             // protected relationship types from the config (roster configs
             // carry them in member_management.addition.protected_relationship_types).
+            // Legacy (unscoped) configs keep ending every active connection:
+            // only a scoped roster config (carries the `roster` key) or an
+            // explicit context list skips protected relationship types.
             $config = $this->configService()->getFullConfig();
-            $protected_types = (array) ($config['member_management']['addition']['protected_relationship_types'] ?? []);
+            $protected_types = isset($config['roster'])
+                ? (array) ($config['member_management']['addition']['protected_relationship_types'] ?? [])
+                : [];
             $context_protected = (array) ($context['protected_relationship_types'] ?? []);
             $skip_types = array_values(array_unique(array_merge(
                 array_map('strval', $protected_types),

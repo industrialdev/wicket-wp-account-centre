@@ -264,7 +264,9 @@ class MembershipRosterWriter
 
             // Define which roles we can manage (organization-specific roles only).
             // Respect edit-permissions modal allow/deny config so hidden roles are not removed.
-            $manageable_roles = $manageableRolesOverride !== null && $manageableRolesOverride !== []
+            // null means "no scoped override": keep the legacy default set.
+            // An explicit empty array means the actor may assign nothing.
+            $manageable_roles = $manageableRolesOverride !== null
                 ? array_map('strval', $manageableRolesOverride)
                 : ['membership_manager', 'org_editor'];
             $permissions_modal_config = is_array($this->config['member_management']['permissions_modal'] ?? null)
@@ -308,9 +310,15 @@ class MembershipRosterWriter
                 $manageable_roles = array_values(array_diff($manageable_roles, $normalized_modal_denylist));
             }
 
+            // Normalize the requested roles so a configured display name
+            // ("Membership Manager") matches its MDP slug. Unknown roles are
+            // dropped before any diff: the writer never removes a role the
+            // actor cannot manage.
+            $normalized_requested_roles = $normalizeRoleList($roles);
+
             // Only consider manageable roles for add/remove operations. Compare against org-scoped
             // role assignments to avoid false positives from roles held in other organizations.
-            $desired_manageable_roles = array_values(array_intersect($roles, $manageable_roles));
+            $desired_manageable_roles = array_values(array_intersect($normalized_requested_roles, $manageable_roles));
             $current_manageable_roles = array_values(array_intersect(
                 $this->reader->getPersonCurrentRolesByOrgId($personUuid, $orgUuid),
                 $manageable_roles

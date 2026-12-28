@@ -20,7 +20,6 @@ defined('ABSPATH') || exit;
  * always exclude archived or deleted configs, and a save never silently
  * widens a scope.
  *
- * No email sends until M8.
  *
  * @see atlas://plans/feature-roster-manager-block.md
  */

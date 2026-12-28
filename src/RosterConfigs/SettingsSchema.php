@@ -76,6 +76,7 @@ final class SettingsSchema
                     'default' => '',
                 ],
                 'membership_tiers' => [
+                    'hidden' => true,
                     'type' => 'list',
                     'label' => __('Organization membership tiers', 'wicket-acc'),
                     'help' => __('Comma-separated membership tier names this roster works with.', 'wicket-acc'),
@@ -83,6 +84,7 @@ final class SettingsSchema
                     'types' => [ConfigService::TYPE_CASCADING, ConfigService::TYPE_DIRECT_ASSIGNMENT],
                 ],
                 'add_default_rel' => [
+                    'hidden' => true,
                     'type' => 'bool',
                     'label' => __('Add default Relationship', 'wicket-acc'),
                     'help' => __('Create the default person-to-organization relationship when adding a member.', 'wicket-acc'),
@@ -104,6 +106,7 @@ final class SettingsSchema
                     'types' => self::GROUP_TYPES,
                 ],
                 'employer_relationship_types' => [
+                    'hidden' => true,
                     'type' => 'text',
                     'label' => __('Person to Org Relationships to be considered for Employer', 'wicket-acc'),
                     'help' => __('Comma-separated relationship types shown as the Employer on the front-end card.', 'wicket-acc'),
@@ -123,18 +126,21 @@ final class SettingsSchema
                     'default' => 'work',
                 ],
                 'phone_match_type' => [
+                    'hidden' => true,
                     'type' => 'text',
                     'label' => __('Phone match type', 'wicket-acc'),
                     'help' => __('Phone type used when matching imported people; blank means Any type.', 'wicket-acc'),
                     'default' => '',
                 ],
                 'sync_batch_size' => [
+                    'hidden' => true,
                     'type' => 'int',
                     'label' => __('Sync batch size', 'wicket-acc'),
                     'help' => __('Positive integer; default 50.', 'wicket-acc'),
                     'default' => 50,
                 ],
                 'cleanup_ttl_days' => [
+                    'hidden' => true,
                     'type' => 'int',
                     'label' => __('Cleanup retention (days)', 'wicket-acc'),
                     'help' => __('Days before completed staged records are purged. Default 30.', 'wicket-acc'),
@@ -195,6 +201,7 @@ final class SettingsSchema
                     'default' => true,
                 ],
                 'end_relationships' => [
+                    'hidden' => true,
                     'type' => 'bool',
                     'label' => __('End relationships on removal', 'wicket-acc'),
                     'help' => __('Ends the person-to-organization relationship when a member is removed.', 'wicket-acc'),
@@ -202,6 +209,7 @@ final class SettingsSchema
                     'types' => [ConfigService::TYPE_CASCADING, ConfigService::TYPE_DIRECT_ASSIGNMENT, ConfigService::TYPE_MEMBERSHIP_CYCLE, ConfigService::TYPE_RELATIONSHIP],
                 ],
                 'end_relationship_types' => [
+                    'hidden' => true,
                     'type' => 'text',
                     'label' => __('Relationship types to end on removal', 'wicket-acc'),
                     'help' => __('Comma-separated relationship type slugs; blank means all.', 'wicket-acc'),
@@ -209,6 +217,7 @@ final class SettingsSchema
                     'types' => [ConfigService::TYPE_CASCADING, ConfigService::TYPE_DIRECT_ASSIGNMENT, ConfigService::TYPE_MEMBERSHIP_CYCLE, ConfigService::TYPE_RELATIONSHIP],
                 ],
                 'end_roles' => [
+                    'hidden' => true,
                     'type' => 'bool',
                     'label' => __('End roles on removal', 'wicket-acc'),
                     'help' => __('Removes the assigned security roles when a member is removed.', 'wicket-acc'),
@@ -216,6 +225,7 @@ final class SettingsSchema
                     'types' => [ConfigService::TYPE_CASCADING, ConfigService::TYPE_DIRECT_ASSIGNMENT, ConfigService::TYPE_MEMBERSHIP_CYCLE, ConfigService::TYPE_RELATIONSHIP],
                 ],
                 'end_role_types' => [
+                    'hidden' => true,
                     'type' => 'text',
                     'label' => __('Role types to end on removal', 'wicket-acc'),
                     'help' => __('Comma-separated role slugs; blank means all.', 'wicket-acc'),
@@ -223,6 +233,7 @@ final class SettingsSchema
                     'types' => [ConfigService::TYPE_CASCADING, ConfigService::TYPE_DIRECT_ASSIGNMENT, ConfigService::TYPE_MEMBERSHIP_CYCLE, ConfigService::TYPE_RELATIONSHIP],
                 ],
                 'allow_add_dates' => [
+                    'hidden' => true,
                     'type' => 'bool',
                     'label' => __('Allow Group Manager to enter a start and end date when adding a member', 'wicket-acc'),
                     'help' => __('Empty start date uses the day the member is added; empty end date has no end.', 'wicket-acc'),
@@ -246,6 +257,7 @@ final class SettingsSchema
             ],
             self::GROUP_FRONT => [
                 'relationship_types_listing' => [
+                    'hidden' => true,
                     'type' => 'text',
                     'label' => __('Relationship Type(s) shown on the roster card', 'wicket-acc'),
                     'help' => __('Comma-separated relationship type slugs shown on the card.', 'wicket-acc'),
@@ -381,6 +393,20 @@ final class SettingsSchema
     }
 
     /**
+     * Fields the config screen renders for a group and roster type (hidden
+     * fields stay stored and sanitized, but have no consumer yet).
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public static function fieldsVisible(string $group, string $rosterType): array
+    {
+        return array_filter(
+            self::fieldsFor($group, $rosterType),
+            static fn (array $def): bool => empty($def['hidden']),
+        );
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private static function defaultsForGroup(string $group, string $rosterType): array
@@ -409,6 +435,34 @@ final class SettingsSchema
             foreach (self::fieldsFor($group, $rosterType) as $key => $def) {
                 $out[$key] = self::sanitizeField($def, $raw[$key] ?? null);
             }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Sanitize only the keys present in a submitted settings array, without
+     * adding schema defaults. REST and direct writes coerce values (for
+     * example the string "false" for a toggle) while keeping the stored shape
+     * the caller sent.
+     *
+     * @param array<string, mixed> $raw
+     * @return array<string, mixed>
+     */
+    public static function sanitizeSubmitted(array $raw): array
+    {
+        $defs = [];
+
+        foreach (self::fields() as $group) {
+            foreach ($group as $key => $def) {
+                $defs[$key] = $def;
+            }
+        }
+
+        $out = [];
+
+        foreach ($raw as $key => $value) {
+            $out[$key] = isset($defs[$key]) ? self::sanitizeField($defs[$key], $value) : $value;
         }
 
         return $out;

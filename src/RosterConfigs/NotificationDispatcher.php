@@ -169,6 +169,9 @@ class NotificationDispatcher
             'manager_name' => $user && $user->ID > 0 ? (string) ($user->display_name ?? '') : '',
             'action_date' => $this->formatDate((string) current_time('mysql')),
             'attempt' => 0,
+            // Unique per dispatch so the 24h sent marker never collides with
+            // the 1h dedupe window on a later add/remove/add sequence.
+            'event_id' => function_exists('wp_generate_uuid4') ? wp_generate_uuid4() : uniqid('', true),
         ];
 
         $queued = [];
@@ -208,7 +211,8 @@ class NotificationDispatcher
             return false;
         }
 
-        $sentKey = $this->sentKey($emailId, $personUuid, $action, $orgUuid);
+        $eventId = isset($context['event_id']) && is_string($context['event_id']) ? $context['event_id'] : '';
+        $sentKey = $this->sentKey($emailId, $personUuid, $action, $orgUuid, $eventId);
 
         if (get_transient($sentKey) !== false) {
             return true;
@@ -236,7 +240,10 @@ class NotificationDispatcher
         $tags = $this->resolveTags($personUuid, $orgUuid, $action, $context);
         $recipient = trim((string) ($tags['member_email'] ?? ''));
 
-        if ($recipient === '' || !is_email($recipient)) {
+        // A non-empty invalid address is a data error: never retry it. An
+        // empty address usually means the MDP lookup failed, so it takes the
+        // bounded retry path below.
+        if ($recipient !== '' && !is_email($recipient)) {
             return false;
         }
 
@@ -246,25 +253,31 @@ class NotificationDispatcher
             return false;
         }
 
-        $subject = $this->substitute((string) ($email['subject'] ?? ''), $tags, false);
-        $body = wpautop((string) ($email['body'] ?? ''));
-        $body = $this->substitute($body, $tags, true);
-        // Explicit allow-list: wp_kses_post trusts runtime filters that may
-        // permit script for privileged users; email bodies must not.
-        $body = wp_kses($body, self::emailAllowedHtml());
+        $ok = false;
 
-        if ((string) ($email['template'] ?? NotificationStore::TEMPLATE_PLAIN) === NotificationStore::TEMPLATE_WOOCOMMERCE) {
-            $body = $this->wrapWooCommerce($subject, $body);
+        if ($recipient !== '') {
+            $subject = $this->substitute((string) ($email['subject'] ?? ''), $tags, false);
+            $body = wpautop((string) ($email['body'] ?? ''));
+            $body = $this->substitute($body, $tags, true);
+            // Explicit allow-list: wp_kses_post trusts runtime filters that may
+            // permit script for privileged users; email bodies must not.
+            $body = wp_kses($body, self::emailAllowedHtml());
+
+            if ((string) ($email['template'] ?? NotificationStore::TEMPLATE_PLAIN) === NotificationStore::TEMPLATE_WOOCOMMERCE) {
+                $body = $this->wrapWooCommerce($subject, $body);
+            }
+
+            $headers = [
+                'Content-Type: text/html; charset=UTF-8',
+                'From: ' . $sender,
+            ];
+
+            $ok = $this->mailer !== null
+                ? (bool) ($this->mailer)($recipient, $subject, $body, $headers)
+                : (bool) wp_mail($recipient, $subject, $body, $headers);
+        } else {
+            $this->log('warning', 'roster notification has no recipient email; retrying', ['email_id' => $emailId, 'person_uuid' => $personUuid]);
         }
-
-        $headers = [
-            'Content-Type: text/html; charset=UTF-8',
-            'From: ' . $sender,
-        ];
-
-        $ok = $this->mailer !== null
-            ? (bool) ($this->mailer)($recipient, $subject, $body, $headers)
-            : (bool) wp_mail($recipient, $subject, $body, $headers);
 
         if ($ok) {
             set_transient($sentKey, 1, self::SENT_TTL);
@@ -438,9 +451,9 @@ class NotificationDispatcher
         return 'wicket_acc_roster_notify_dedupe_' . md5($emailId . '|' . $personUuid . '|' . $action . '|' . $orgUuid);
     }
 
-    private function sentKey(int $emailId, string $personUuid, string $action, string $orgUuid): string
+    private function sentKey(int $emailId, string $personUuid, string $action, string $orgUuid, string $eventId = ''): string
     {
-        return 'wicket_acc_roster_notify_sent_' . md5($emailId . '|' . $personUuid . '|' . $action . '|' . $orgUuid);
+        return 'wicket_acc_roster_notify_sent_' . md5($emailId . '|' . $personUuid . '|' . $action . '|' . $orgUuid . '|' . $eventId);
     }
 
     private function orgCapKey(string $orgUuid): string

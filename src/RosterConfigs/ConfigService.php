@@ -116,7 +116,9 @@ final class ConfigService
                 'name' => $name,
                 'roster_type' => $rosterType,
                 'status' => self::STATUS_DRAFT,
-                'settings' => $this->encode($data['settings'] ?? null),
+                'settings' => $this->encode(SettingsSchema::sanitizeSubmitted(
+                    is_array($data['settings'] ?? null) ? $data['settings'] : [],
+                )),
                 'developer_settings' => $this->encode($developerSettings),
                 'created_at' => $now,
                 'updated_at' => $now,
@@ -197,9 +199,11 @@ final class ConfigService
                     return $validation;
                 }
 
-                $value = $field === 'developer_settings'
-                    ? $this->sanitizeDeveloperSettings($data[$field])
-                    : $data[$field];
+                if ($field === 'developer_settings') {
+                    $value = $this->sanitizeDeveloperSettings($data[$field]);
+                } else {
+                    $value = SettingsSchema::sanitizeSubmitted(is_array($data[$field]) ? $data[$field] : []);
+                }
 
                 $columns[$field] = $this->encode($value);
             }
@@ -577,10 +581,47 @@ final class ConfigService
             $scoped['member_management']['addition']['base_member_role'] = $baseMemberRole;
         }
 
+        $protectedTypes = [];
+
         if (isset($settings['protected_relationship_types']) && is_array($settings['protected_relationship_types'])) {
-            $scoped['member_management']['addition']['protected_relationship_types'] = array_values(
-                array_map('strval', $settings['protected_relationship_types'])
-            );
+            $protectedTypes = array_values(array_map('strval', $settings['protected_relationship_types']));
+            $scoped['member_management']['addition']['protected_relationship_types'] = $protectedTypes;
+            $scoped['relationships']['protected_relationship_types'] = $protectedTypes;
+        }
+
+        // Allowed relationship types become the manageable set for the parallel
+        // relationship mode: add and edit validate against labels.custom, and
+        // edit can add or remove additional types without touching the default
+        // or protected ones.
+        $allowedTypes = [];
+
+        foreach (['relationship_type', 'additional_relationship_types'] as $typeKey) {
+            $raw = $settings[$typeKey] ?? '';
+
+            if (is_string($raw)) {
+                $raw = explode(',', $raw);
+            }
+
+            foreach (is_array($raw) ? $raw : [] as $type) {
+                $type = trim((string) $type);
+
+                if ($type !== '') {
+                    $allowedTypes[] = $type;
+                }
+            }
+        }
+
+        $allowedTypes = array_values(array_unique($allowedTypes));
+
+        if ($allowedTypes !== []) {
+            $customLabels = [];
+
+            foreach ($allowedTypes as $type) {
+                $customLabels[$type] = $type;
+            }
+
+            $scoped['relationships']['labels']['custom'] = $customLabels;
+            $scoped['member_management']['forms']['add_member']['relationship_management'] = 'additional';
         }
 
         // Front-end removal never removes the organization owner.

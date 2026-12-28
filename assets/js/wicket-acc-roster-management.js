@@ -9,6 +9,7 @@
 
 	function fieldValue(member, field, labels, fields) {
 		var prefix = fields[field] ? fields[field] + ': ' : '';
+		var label = labels && labels[field] ? labels[field] : '';
 
 		switch (field) {
 			case 'name':
@@ -16,7 +17,9 @@
 			case 'email':
 				return member.email || '';
 			case 'roles':
-				return member.roles && member.roles.length ? prefix + member.roles.join(', ') : '';
+				return member.roles && member.roles.length
+					? prefix + (label || member.roles.join(', '))
+					: '';
 			case 'relationship_type':
 				return member.relationship_types && member.relationship_types.length
 					? prefix + member.relationship_types.join(', ')
@@ -360,6 +363,7 @@
 		var blockId = config.block_id || '';
 		var selectedPersonUuid = '';
 		var editingUuid = '';
+		var editingRelationship = '';
 		var removingUuid = '';
 		var removingName = '';
 
@@ -603,16 +607,22 @@
 			if (nameEl) {
 				nameEl.textContent = member.full_name || member.email || '';
 			}
+			var normRole = function (r) {
+				return String(r || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+			};
+			var memberRoles = (member.roles || []).map(normRole);
 			dlg.querySelectorAll('input[name="roles[]"]').forEach(function (cb) {
-				cb.checked = (member.roles || []).indexOf(cb.value) !== -1;
+				cb.checked = memberRoles.indexOf(normRole(cb.value)) !== -1;
 			});
 			var rel = dlg.querySelector('select[name="relationship_type"]');
+			editingRelationship = '';
 			if (rel) {
 				var slug = (member.relationship_slugs && member.relationship_slugs[0]) || '';
 				rel.value = slug;
 				if (rel.value !== slug) {
 					rel.selectedIndex = 0;
 				}
+				editingRelationship = rel.value || '';
 			}
 			dlg.showModal();
 		}
@@ -637,7 +647,7 @@
 					payload.roles = roles;
 				}
 				var rel = dlg.querySelector('select[name="relationship_type"]');
-				if (rel) {
+				if (rel && (rel.value || '') !== editingRelationship) {
 					payload.relationship_type = rel.value || '';
 				}
 				setConfirmation('');

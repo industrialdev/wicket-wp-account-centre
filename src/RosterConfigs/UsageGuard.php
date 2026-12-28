@@ -116,6 +116,34 @@ final class UsageGuard
             }
         }
 
+        // Reusable block widgets live in an option, not in wp_posts.
+        $widgets = get_option('widget_block', []);
+        $widgetContents = [];
+
+        foreach (is_array($widgets) ? $widgets : [] as $widget) {
+            if (is_array($widget) && isset($widget['content']) && is_string($widget['content'])) {
+                $widgetContents[] = $widget['content'];
+            }
+        }
+
+        foreach ($widgetContents as $content) {
+            if (strpos($content, 'wp:' . self::BLOCK_NAME) === false) {
+                continue;
+            }
+
+            foreach ($this->findBlocks((array) parse_blocks($content)) as $block) {
+                if (($block['blockName'] ?? null) !== self::BLOCK_NAME) {
+                    continue;
+                }
+
+                $configId = $block['attrs'][self::CONFIG_ATTRIBUTE] ?? null;
+
+                if ($configId !== null && (int) $configId === $id) {
+                    $count++;
+                }
+            }
+        }
+
         return $count;
     }
 

@@ -590,6 +590,9 @@ final class ConfigScreen
             <p class="description"><?php echo esc_html($descriptions[$group]); ?></p>
             <table class="form-table" role="presentation">
                 <?php foreach ($fields as $key => $def) : ?>
+                    <?php if (!empty($def['hidden'])) {
+                        continue;
+                    } ?>
                     <?php
                     $types = $def['types'] ?? null;
                     $typesAttr = is_array($types) ? implode(',', $types) : '';

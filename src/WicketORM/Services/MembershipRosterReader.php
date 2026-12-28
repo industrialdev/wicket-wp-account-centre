@@ -831,7 +831,9 @@ class MembershipRosterReader
             // person in one membership. The nested GET endpoint silently
             // returns zero rows for filter[person_uuid_eq] on live MDP (M0
             // probe), so it is not used here.
-            $response = $client->post('/person_memberships/query', [
+            $response = $client->post('/person_memberships/query?' . http_build_query([
+                'include' => 'person,membership',
+            ]), [
                 'json' => [
                     'filter' => [
                         'organization_membership_uuid_in' => [$membershipUuid],
@@ -840,9 +842,8 @@ class MembershipRosterReader
                     ],
                     'page' => [
                         'number' => 1,
-                        'size' => 1,
+                        'size' => 10,
                     ],
-                    'include' => 'person,membership',
                 ],
             ]);
         } catch (\Throwable $e) {
