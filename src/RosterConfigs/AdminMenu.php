@@ -70,6 +70,7 @@ final class AdminMenu
             ->setIconUrl('dashicons-groups')
             ->setPosition(self::MENU_POSITION)
             ->addTab('configurations', __('Configurations', 'wicket-acc'), [$this, 'renderConfigsTab'])
+            ->addTab('notifications', __('Wicket Notifications', 'wicket-acc'), [$this, 'renderNotificationsTab'])
             ->register();
     }
 
@@ -88,7 +89,9 @@ final class AdminMenu
         $view = isset($_GET['view']) && is_string($_GET['view']) ? sanitize_key(wp_unslash($_GET['view'])) : '';
 
         if ($view === 'form') {
-            $configId = isset($_GET['config_id']) ? absint(wp_unslash($_GET['config_id'])) : 0;
+            $configId = isset($_GET['config_id']) && is_scalar($_GET['config_id']) && ctype_digit((string) wp_unslash($_GET['config_id']))
+                ? (int) wp_unslash($_GET['config_id'])
+                : 0;
             $screen->renderForm($configId);
 
             return;
@@ -96,6 +99,30 @@ final class AdminMenu
 
         $screen->renderList();
         $this->renderMigrationPanel();
+    }
+
+    /**
+     * Wicket Notifications tab body: list or per-email form.
+     */
+    public function renderNotificationsTab(): void
+    {
+        if (!current_user_can(self::CAPABILITY)) {
+            wp_die(esc_html__('You do not have permission to access this page.', 'wicket-acc'));
+        }
+
+        $screen = new NotificationScreen();
+        $view = isset($_GET['view']) && is_string($_GET['view']) ? sanitize_key(wp_unslash($_GET['view'])) : '';
+
+        if ($view === 'form') {
+            $emailId = isset($_GET['email_id']) && is_scalar($_GET['email_id']) && ctype_digit((string) wp_unslash($_GET['email_id']))
+                ? (int) wp_unslash($_GET['email_id'])
+                : 0;
+            $screen->renderForm($emailId);
+
+            return;
+        }
+
+        $screen->renderList();
     }
 
     /**

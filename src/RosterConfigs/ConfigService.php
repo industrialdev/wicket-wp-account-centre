@@ -344,6 +344,11 @@ final class ConfigService
 
         $deleted = $wpdb->delete($this->table(), ['id' => $id], ['%d']);
 
+        if ($deleted !== false) {
+            // Scoping rows must not outlive the config they point at.
+            $wpdb->delete($wpdb->prefix . Migrator::EMAIL_CONFIGS_TABLE, ['config_id' => $id], ['%d']);
+        }
+
         if ($deleted === false) {
             return new WP_Error(
                 'roster_config_delete_failed',

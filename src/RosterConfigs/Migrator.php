@@ -22,7 +22,7 @@ final class Migrator
     /**
      * Current database schema version.
      */
-    public const DB_VERSION = '1.1';
+    public const DB_VERSION = '1.3';
 
     /**
      * wp_options key that stores the installed schema version.
@@ -38,6 +38,16 @@ final class Migrator
      * Bindings table name without the $wpdb prefix.
      */
     public const BINDINGS_TABLE = 'wicket_acc_roster_bindings';
+
+    /**
+     * Wicket Notifications email table name without the $wpdb prefix.
+     */
+    public const EMAILS_TABLE = 'wicket_acc_roster_emails';
+
+    /**
+     * Wicket Notifications email-to-config scoping join table.
+     */
+    public const EMAIL_CONFIGS_TABLE = 'wicket_acc_roster_email_configs';
 
     public function __construct()
     {
@@ -65,12 +75,20 @@ final class Migrator
 
         dbDelta($this->buildConfigsSql($wpdb->prefix . self::CONFIGS_TABLE));
         dbDelta($this->buildBindingsSql($wpdb->prefix . self::BINDINGS_TABLE));
+        dbDelta($this->buildEmailsSql($wpdb->prefix . self::EMAILS_TABLE));
+        dbDelta($this->buildEmailConfigsSql($wpdb->prefix . self::EMAIL_CONFIGS_TABLE));
 
         // Never record the version when a table is missing: the next request
         // would skip the migration and the tables would stay absent.
-        if (!$this->tableExists($wpdb->prefix . self::CONFIGS_TABLE)
-            || !$this->tableExists($wpdb->prefix . self::BINDINGS_TABLE)) {
-            return;
+        foreach ([
+            self::CONFIGS_TABLE,
+            self::BINDINGS_TABLE,
+            self::EMAILS_TABLE,
+            self::EMAIL_CONFIGS_TABLE,
+        ] as $table) {
+            if (!$this->tableExists($wpdb->prefix . $table)) {
+                return;
+            }
         }
 
         update_option(self::DB_VERSION_OPTION, self::DB_VERSION);
@@ -136,6 +154,53 @@ final class Migrator
   PRIMARY KEY  (id),
   UNIQUE KEY org_uuid (org_uuid),
   UNIQUE KEY group_uuid (group_uuid),
+  KEY config_id (config_id)
+) {$charsetCollate};";
+    }
+
+    /**
+     * CREATE TABLE for Wicket Notifications emails.
+     *
+     * The master toggle lives on the row; config scoping lives in the join
+     * table, never in a list column.
+     */
+    private function buildEmailsSql(string $table): string
+    {
+        global $wpdb;
+        $charsetCollate = $wpdb->get_charset_collate();
+
+        return "CREATE TABLE {$table} (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  name VARCHAR(191) NOT NULL,
+  source VARCHAR(64) NOT NULL DEFAULT 'roster_manager',
+  trigger_type VARCHAR(64) NOT NULL DEFAULT '',
+  sender VARCHAR(191) NOT NULL DEFAULT '',
+  subject VARCHAR(255) NOT NULL DEFAULT '',
+  body LONGTEXT NULL DEFAULT NULL,
+  template VARCHAR(32) NOT NULL DEFAULT 'plain',
+  enabled TINYINT(1) NOT NULL DEFAULT 0,
+  scope_all TINYINT(1) NOT NULL DEFAULT 0,
+  created_at DATETIME NULL DEFAULT NULL,
+  updated_at DATETIME NULL DEFAULT NULL,
+  PRIMARY KEY  (id),
+  KEY source (source),
+  KEY trigger_type (trigger_type),
+  KEY enabled (enabled)
+) {$charsetCollate};";
+    }
+
+    /**
+     * CREATE TABLE for email-to-config scoping.
+     */
+    private function buildEmailConfigsSql(string $table): string
+    {
+        global $wpdb;
+        $charsetCollate = $wpdb->get_charset_collate();
+
+        return "CREATE TABLE {$table} (
+  email_id BIGINT UNSIGNED NOT NULL,
+  config_id BIGINT UNSIGNED NOT NULL,
+  PRIMARY KEY  (email_id, config_id),
   KEY config_id (config_id)
 ) {$charsetCollate};";
     }

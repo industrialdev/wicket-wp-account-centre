@@ -455,6 +455,7 @@ class WicketAcc
             new RosterConfigs\AdminMenu(); // Roster Management menu (WWID-3033)
             (new RosterConfigs\SettingsMigration())->register(); // Manual AORM settings migration (WWID-3033)
             (new RosterConfigs\ConfigScreen())->register(); // Configurations list and form (WWID-3033)
+            (new RosterConfigs\NotificationScreen())->register(); // Wicket Notifications screen (WWID-3033)
             new Tweaks();
             new Safeguards(); // Initialize the safeguard class for admin tasks and CLI
             new RequiredPagesNotice(); // Warn when org-roster account pages are missing (WWID-1919)
