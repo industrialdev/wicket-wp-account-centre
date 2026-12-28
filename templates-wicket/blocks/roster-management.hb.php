@@ -211,6 +211,12 @@ $rm_strings = [
     'remove_confirm_body' => __('This removes the member from the roster and ends their membership.', 'wicket-acc'),
     'confirm_remove' => __('Remove member', 'wicket-acc'),
     'saving' => __('Saving…', 'wicket-acc'),
+    /* translators: %s: member name. */
+    'added' => __('%s was added to the roster.', 'wicket-acc'),
+    /* translators: %s: member name. */
+    'removed' => __('%s was removed from the roster.', 'wicket-acc'),
+    /* translators: %s: comma-separated notification names. */
+    'notifications_sent' => __('Notifications queued: %s', 'wicket-acc'),
     'action_error' => __('The action could not be completed. Try again.', 'wicket-acc'),
     /* translators: %d: number of members. */
     'updated' => __('Roster updated. %d members shown.', 'wicket-acc'),
@@ -359,6 +365,7 @@ $rm_config_json = [
 
     <?php if ($rm_org_options !== []) : ?>
         <p class="wicket-acc-roster__message wicket-acc-roster__error" data-roster-error hidden></p>
+        <p class="wicket-acc-roster__message wicket-acc-roster__confirmation" data-roster-confirmation role="status" hidden></p>
 
         <?php if (!$rm_settings['empty_state_hide']) : ?>
             <p class="wicket-acc-roster__message wicket-acc-roster__empty" hidden>

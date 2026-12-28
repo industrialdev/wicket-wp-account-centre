@@ -136,6 +136,7 @@
 		var emptyMsg = root.querySelector('.wicket-acc-roster__empty');
 		var maxMsg = root.querySelector('.wicket-acc-roster__max');
 		var errorMsg = root.querySelector('[data-roster-error]');
+		var confirmationMsg = root.querySelector('[data-roster-confirmation]');
 		var live = root.querySelector('.wicket-acc-roster__live');
 		var searchForm = root.querySelector('.wicket-acc-roster__search');
 		var searchInput = root.querySelector('.wicket-acc-roster__search-input');
@@ -173,6 +174,30 @@
 				errorMsg.textContent = text || '';
 				errorMsg.hidden = !text;
 			}
+		}
+
+		function setConfirmation(text) {
+			if (confirmationMsg) {
+				confirmationMsg.textContent = text || '';
+				confirmationMsg.hidden = !text;
+			}
+		}
+
+		function confirmationFor(base, memberName, data) {
+			var names = ((data && data.notifications) || []).map(function (n) {
+				return n && n.name ? n.name : '';
+			}).filter(function (name) {
+				return name !== '';
+			});
+			var text = (base || '').replace('%s', function () {
+				return memberName || '';
+			});
+			if (names.length) {
+				text += ' ' + (strings.notifications_sent || '%s').replace('%s', function () {
+					return names.join(', ');
+				});
+			}
+			return text;
 		}
 
 		function setBusy(busy) {
@@ -294,6 +319,7 @@
 		}
 
 		selector.addEventListener('change', function () {
+			setConfirmation('');
 			state.page = 1;
 			state.q = '';
 			if (searchInput) {
@@ -335,6 +361,7 @@
 		var selectedPersonUuid = '';
 		var editingUuid = '';
 		var removingUuid = '';
+		var removingName = '';
 
 		function baseParams() {
 			var option = selector.options[selector.selectedIndex];
@@ -549,11 +576,14 @@
 				});
 				var guard = addSubmitGuard;
 				guard.start();
+				var addName = ((payload.first_name || '') + ' ' + (payload.last_name || '')).trim() || payload.email || '';
+				setConfirmation('');
 				apiCall('POST', '/wicket-acc/v1/roster-management/members', payload)
-					.then(function () {
+					.then(function (data) {
 						guard.stop();
 						dlg.close();
 						load();
+						setConfirmation(confirmationFor(strings.added || '%s', addName, data));
 					})
 					.catch(function (err) {
 						guard.stop();
@@ -610,6 +640,7 @@
 				if (rel) {
 					payload.relationship_type = rel.value || '';
 				}
+				setConfirmation('');
 				editSubmitGuard.start();
 				apiCall('PATCH', '/wicket-acc/v1/roster-management/members/' + encodeURIComponent(editingUuid), payload)
 					.then(function () {
@@ -630,10 +661,11 @@
 				return;
 			}
 			removingUuid = member.person_uuid || '';
+			removingName = member.full_name || member.email || '';
 			modalError(dlg, '');
 			var nameEl = dlg.querySelector('[data-roster-remove-member]');
 			if (nameEl) {
-				nameEl.textContent = member.full_name || member.email || '';
+				nameEl.textContent = removingName;
 			}
 			dlg.showModal();
 		}
@@ -650,11 +682,14 @@
 				modalError(dlg, '');
 				var payload = Object.assign({}, base, { person_uuid: removingUuid });
 				removeSubmitGuard.start();
+				var removeName = removingName || '';
+				setConfirmation('');
 				apiCall('DELETE', '/wicket-acc/v1/roster-management/members/' + encodeURIComponent(removingUuid), payload)
-					.then(function () {
+					.then(function (data) {
 						removeSubmitGuard.stop();
 						dlg.close();
 						load();
+						setConfirmation(confirmationFor(strings.removed || '%s', removeName, data));
 					})
 					.catch(function (err) {
 						removeSubmitGuard.stop();

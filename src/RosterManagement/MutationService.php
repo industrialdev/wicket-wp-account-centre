@@ -245,9 +245,12 @@ final class MutationService
 
         $personUuid = $this->extractPersonUuid($result, $personUuid);
         $this->invalidateCache($membershipUuid, $scoped->uuid(), $personUuid);
-        $this->notifyMemberAction($scoped, $personUuid, 'member_added');
+        $matched = $this->notifyMemberAction($scoped, $personUuid, 'member_added', $membershipUuid);
 
-        return $this->boundedReread($scoped, $membershipUuid, $personUuid, ['added' => true]);
+        return $this->boundedReread($scoped, $membershipUuid, $personUuid, [
+            'added' => true,
+            'notifications' => $matched,
+        ]);
     }
 
     /**
@@ -432,9 +435,14 @@ final class MutationService
         }
 
         $this->invalidateCache($membershipUuid, $scoped->uuid(), $personUuid);
-        $this->notifyMemberAction($scoped, $personUuid, 'member_removed');
+        $matched = $this->notifyMemberAction($scoped, $personUuid, 'member_removed', $membershipUuid);
 
-        return ['removed' => true, 'person_uuid' => $personUuid, 'membership_uuid' => $membershipUuid];
+        return [
+            'removed' => true,
+            'person_uuid' => $personUuid,
+            'membership_uuid' => $membershipUuid,
+            'notifications' => $matched,
+        ];
     }
 
     /**
@@ -762,26 +770,40 @@ final class MutationService
     }
 
     /**
-     * Fire wicket/roster/notify for one member action (shared with AORM sync).
+     * Fire wicket/roster/notify for one member action and return the emails
+     * it queued (for the response confirmation).
+     *
+     * @return array<int, array{id: int, name: string}>
      */
-    private function notifyMemberAction(OrgScopedConfig $scoped, string $personUuid, string $action): void
+    private function notifyMemberAction(OrgScopedConfig $scoped, string $personUuid, string $action, string $membershipUuid = ''): array
     {
         if ($personUuid === '') {
-            return;
+            return [];
+        }
+
+        $payload = [
+            'org_uuid' => $scoped->uuid(),
+            'person_uuid' => $personUuid,
+            'action' => $action,
+            'config_id' => $scoped->configId(),
+        ];
+
+        if ($membershipUuid !== '') {
+            $payload['membership_uuid'] = $membershipUuid;
         }
 
         // A listener failure must never fail a mutation after the MDP write.
         try {
-            do_action('wicket/roster/notify', [
-                'org_uuid' => $scoped->uuid(),
-                'person_uuid' => $personUuid,
-                'action' => $action,
-                'config_id' => $scoped->configId(),
-            ]);
+            \WicketAcc\RosterConfigs\NotificationDispatcher::resetLastMatched();
+            do_action('wicket/roster/notify', $payload);
+
+            return \WicketAcc\RosterConfigs\NotificationDispatcher::lastMatched();
         } catch (\Throwable $e) {
             if (function_exists('Wicket') && class_exists('\\WicketWP\\Log')) {
                 \Wicket()->log()->warning('roster notify listener failed: ' . $e->getMessage(), ['source' => 'wicket-acc']);
             }
+
+            return [];
         }
     }
 

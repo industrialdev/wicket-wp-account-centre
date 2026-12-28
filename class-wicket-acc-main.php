@@ -448,6 +448,7 @@ class WicketAcc
         new ProfileImageMdpFieldSettings();
         new Migrator();
         new RosterConfigsRestController(); // Roster config REST CRUD (WWID-3033)
+        (new RosterConfigs\NotificationDispatcher())->register(); // Wicket Notifications dispatch on wicket/roster/notify (WWID-3033)
 
         if (is_admin() || (defined("\WP_CLI") && \WP_CLI)) {
             new HFMigration(); // Migrate CF -> HF options before any HF read
