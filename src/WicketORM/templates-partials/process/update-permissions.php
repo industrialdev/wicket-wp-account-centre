@@ -113,10 +113,57 @@ if ('POST' === strtoupper($request_method)) {
         }
 
         $allow_relationship_editing = $config['member_management']['forms']['add_member']['allow_relationship_type_editing'] ?? false;
+        $relationship_management_mode = $config['member_management']['forms']['add_member']['relationship_management'] ?? '';
         $form_fields = $config['member_management']['forms']['add_member']['fields'] ?? [];
         $allow_description_editing = $form_fields['description']['enabled'] ?? false;
 
-        if ($allow_relationship_editing && !empty($relationship_type)) {
+        if ('additional' === $relationship_management_mode) {
+            // Deltas: the hidden baseline echoes what the modal loaded; checked boxes
+            // are the desired set. A posted empty set with the sentinel present means
+            // "remove every manageable additional type", distinct from field-absent.
+            if (isset($_POST['relationship_types_present']) && sanitize_key(wp_unslash($_POST['relationship_types_present'])) === '1') {
+                $relationship_baseline = [];
+                if (isset($_POST['relationship_baseline']) && is_string($_POST['relationship_baseline'])) {
+                    $relationship_baseline = explode(',', sanitize_text_field(wp_unslash($_POST['relationship_baseline'])));
+                }
+                $relationship_desired = [];
+                if (isset($_POST['relationship_types']) && is_array($_POST['relationship_types'])) {
+                    $relationship_desired = array_map(static function ($type) {
+                        return sanitize_key(wp_unslash($type));
+                    }, $_POST['relationship_types']);
+                }
+
+                $relationship_result = $member_service->updateMemberRelationships($person_uuid, $org_uuid, $relationship_baseline, $relationship_desired);
+
+                if (is_wp_error($relationship_result)) {
+                    status_header(200);
+                    WicketORM\Helpers\DatastarSSE::renderError($relationship_result->get_error_message(), '#update-permissions-messages', ['editPermissionsSubmitting' => false]);
+
+                    return;
+                }
+
+                if (!empty($relationship_result['errors'])) {
+                    // Relationships were partly applied; clear caches so the roster and
+                    // the modal reopen against real state even though the save errored.
+                    $resolved_membership_uuid = (string) $membershipService->getMembershipForOrganization($org_uuid);
+                    if ($resolved_membership_uuid !== '') {
+                        WicketORM\OrgMan::get_instance()->clearMembersCache($resolved_membership_uuid);
+                    }
+                    status_header(200);
+                    WicketORM\Helpers\DatastarSSE::renderError(
+                        sprintf(
+                            /* translators: %s: comma-separated relationship type slugs */
+                            __('Some relationship changes could not be saved: %s. Other changes were applied.', 'wicket-acc'),
+                            implode(', ', array_keys($relationship_result['errors']))
+                        ),
+                        '#update-permissions-messages',
+                        ['editPermissionsSubmitting' => false]
+                    );
+
+                    return;
+                }
+            }
+        } elseif ($allow_relationship_editing && !empty($relationship_type)) {
             $relationship_result = $member_service->updateMemberRelationship($person_uuid, $org_uuid, $relationship_type);
 
             if (is_wp_error($relationship_result)) {

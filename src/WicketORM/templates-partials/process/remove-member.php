@@ -139,6 +139,10 @@ if ('POST' === strtoupper($request_method)) {
             1,
             ''
         );
+        $element_patches = array_merge(
+            $element_patches,
+            WicketORM\Helpers\MemberListRefresh::buildSeatsRefreshTriggerPatch($org_uuid)
+        );
 
         status_header(200);
         WicketORM\Helpers\DatastarSSE::renderSuccess($success_message, '#remove-member-messages', [

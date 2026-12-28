@@ -177,13 +177,6 @@ if ($roster_mode !== 'groups') {
         if ($ends_at) {
             $renewal_date = \WicketORM\Helpers\TemplateHelper::format_mdp_date($ends_at);
         }
-        // Seats (if available)
-        $active = $membership_data['data']['attributes']['active_assignments_count'] ?? null;
-        $max = $membershipService->getEffectiveMaxAssignments($membership_data);
-        if ($active !== null || $max !== null) {
-            $max_label = $max !== null ? $max : esc_html__('Unlimited', 'wicket-acc');
-            $seats_label = sprintf('%s %s / %s', esc_html__('Seats:', 'wicket-acc'), (string) $active, (string) $max_label);
-        }
     }
 }
 ?>
@@ -214,9 +207,7 @@ if ($roster_mode !== 'groups') {
                 <?php endif; ?>
                 <p class="org-details__summary-item wt_leading-normal wt_text-content mb-1"><?php echo esc_html__('Membership Owner:', 'wicket-acc') . ' ' . esc_html($owner_name !== '' ? $owner_name : '—'); ?></p>
                 <p class="org-details__summary-item wt_leading-normal wt_text-content mb-1"><?php echo esc_html__('Renewal Date:', 'wicket-acc') . ' ' . esc_html($renewal_date !== '' ? $renewal_date : __('Not set.', 'wicket-acc')); ?></p>
-                <?php if ($seats_label): ?>
-                    <p class="org-details__summary-item wt_leading-normal wt_text-content mb-1"><?php echo esc_html($seats_label); ?></p>
-                <?php endif; ?>
+                <?php include __DIR__ . '/organization-details-seats.php'; ?>
             </div>
         <?php endif; ?>
     </div>
