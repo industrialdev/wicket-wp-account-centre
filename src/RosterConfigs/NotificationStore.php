@@ -241,10 +241,17 @@ final class NotificationStore
         ];
         $formats = ['%s', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%d', '%s'];
 
+        $isNew = $id === 0;
+        $previousConfigIds = [];
+
         if ($id > 0) {
-            if ($this->get($id) === null) {
+            $existing = $this->get($id);
+
+            if ($existing === null) {
                 return new WP_Error('roster_email_not_found', __('Email not found.', 'wicket-acc'));
             }
+
+            $previousConfigIds = is_array($existing['config_ids'] ?? null) ? $existing['config_ids'] : [];
 
             $updated = $wpdb->update($this->emailsTable(), $row, ['id' => $id], $formats, ['%d']);
 
@@ -263,6 +270,14 @@ final class NotificationStore
         }
 
         if (!$this->syncConfigScoping($id, $configIds)) {
+            // Roll back: a failed scope write must not leave a live email
+            // with partial or missing scope.
+            if ($isNew) {
+                $wpdb->delete($this->emailsTable(), ['id' => $id], ['%d']);
+            } else {
+                $this->syncConfigScoping($id, $previousConfigIds);
+            }
+
             return new WP_Error(
                 'roster_email_save_failed',
                 __('The email scope could not be stored.', 'wicket-acc'),
@@ -354,14 +369,19 @@ final class NotificationStore
         $ids = [];
 
         foreach (is_array($raw) ? $raw : [$raw] as $item) {
-            if (is_int($item)) {
+            if (is_int($item) && $item > 0) {
                 $ids[] = $item;
-            } elseif (is_string($item) && ctype_digit(trim($item))) {
+            } elseif (is_string($item) && ctype_digit(trim($item)) && (int) trim($item) > 0) {
                 $ids[] = (int) trim($item);
+            } else {
+                return new WP_Error(
+                    'roster_email_invalid_config',
+                    __('A chosen configuration does not exist or is archived.', 'wicket-acc'),
+                );
             }
         }
 
-        $ids = array_values(array_unique(array_filter($ids, static fn (int $id): bool => $id > 0)));
+        $ids = array_values(array_unique($ids));
 
         if ($ids === []) {
             return new WP_Error(

@@ -156,7 +156,7 @@ final class NotificationScreen
         if ($flashed !== null) {
             foreach (['name', 'trigger_type', 'sender', 'subject', 'body', 'template'] as $field) {
                 if (isset($flashed[$field]) && is_string($flashed[$field])) {
-                    $values[$field] = $flashed[$field];
+                    $values[$field] = $field === 'body' ? wp_kses_post($flashed[$field]) : $flashed[$field];
                 }
             }
             $values['enabled'] = !empty($flashed['enabled']);
@@ -186,7 +186,7 @@ final class NotificationScreen
                 : esc_html(sprintf(__('Edit Email: %s', 'wicket-acc'), (string) $email['name']));
             ?>
         </h2>
-        <?php if (!$isNew && !$values['scope_all'] && $store->hasStaleScope($emailId)) : ?>
+        <?php if (!$isNew && !$values['scope_all'] && ($store->hasStaleScope($emailId) || $values['config_ids'] === [])) : ?>
             <div class="notice notice-warning"><p>
                 <?php esc_html_e('This email is scoped to a configuration that is archived or gone. Choose a replacement configuration before saving.', 'wicket-acc'); ?>
             </p></div>
@@ -462,7 +462,7 @@ final class NotificationScreen
         $configIds = is_array($email['config_ids'] ?? null) ? $email['config_ids'] : [];
 
         if ($configIds === []) {
-            return __('None (archived)', 'wicket-acc');
+            return __('None', 'wicket-acc');
         }
 
         $names = [];
