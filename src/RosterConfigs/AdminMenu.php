@@ -138,7 +138,7 @@ final class AdminMenu
                 ? sanitize_key(wp_unslash($_GET['roster_migration_code']))
                 : '';
             $code = SettingsMigration::isNoticeErrorCode($rawCode) ? $rawCode : '';
-            if ($status === 'done') {
+            if ($status === 'done' && $migration->isDone()) {
                 echo '<div class="notice notice-success"><p>' . esc_html__('Settings migration complete.', 'wicket-acc') . '</p></div>';
             } elseif ($status === 'error') {
                 echo '<div class="notice notice-error"><p>' . esc_html(sprintf(
@@ -168,6 +168,15 @@ final class AdminMenu
                 </ul></div>
             <?php endif; ?>
         <?php else : ?>
+            <?php if (is_array($report) && ($report['source_present'] ?? false) === false) : ?>
+                <div class="notice notice-info"><p>
+                    <?php echo esc_html(sprintf(
+                        /* translators: %d: config id. */
+                        __('No AORM settings were found, so config #%d was created from key-map defaults only. This run is not final: once AORM settings exist, running again migrates them into the same config.', 'wicket-acc'),
+                        (int) $report['config_id'],
+                    )); ?>
+                </p></div>
+            <?php endif; ?>
             <p><?php esc_html_e('Creates one published roster configuration from the AORM global settings. AORM settings stay untouched and the legacy read path keeps working. Runs once; the trigger is manual so you can review the key map first.', 'wicket-acc'); ?></p>
             <table class="widefat striped">
                 <thead>
