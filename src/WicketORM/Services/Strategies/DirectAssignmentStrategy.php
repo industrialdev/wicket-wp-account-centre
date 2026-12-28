@@ -27,6 +27,16 @@ if (!defined('ABSPATH')) {
 class DirectAssignmentStrategy implements RosterManagementStrategy
 {
     /**
+     * @param ConfigService|null $configService Optional scoped config service; defaults to the global one.
+     */
+    public function __construct(?ConfigService $configService = null)
+    {
+        if ($configService !== null) {
+            $this->configService = $configService;
+        }
+    }
+
+    /**
      * @var MembershipService|null
      */
     private $membershipService = null;

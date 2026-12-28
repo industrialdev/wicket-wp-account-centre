@@ -62,10 +62,10 @@ class MembershipRosterWriter
      */
     private function initStrategies(): void
     {
-        $this->strategies['cascade'] = new Strategies\CascadeStrategy();
-        $this->strategies['direct'] = new Strategies\DirectAssignmentStrategy();
-        $this->strategies['groups'] = new Strategies\GroupsStrategy();
-        $this->strategies['membership_cycle'] = new Strategies\MembershipCycleStrategy();
+        $this->strategies['cascade'] = new Strategies\CascadeStrategy($this->configService);
+        $this->strategies['direct'] = new Strategies\DirectAssignmentStrategy($this->configService);
+        $this->strategies['groups'] = new Strategies\GroupsStrategy($this->configService);
+        $this->strategies['membership_cycle'] = new Strategies\MembershipCycleStrategy($this->configService);
     }
 
     /**
@@ -101,7 +101,7 @@ class MembershipRosterWriter
      * @param array  $roles          Desired role list.
      * @return array|\WP_Error
      */
-    public function updateMemberRoles($personUuid, $orgUuid, $membershipUuid, $roles)
+    public function updateMemberRoles($personUuid, $orgUuid, $membershipUuid, $roles, ?array $manageableRolesOverride = null)
     {
         if (!function_exists('wicket_api_client')) {
             return new \WP_Error('api_unavailable', 'Wicket API client is not available.');
@@ -264,7 +264,11 @@ class MembershipRosterWriter
 
             // Define which roles we can manage (organization-specific roles only).
             // Respect edit-permissions modal allow/deny config so hidden roles are not removed.
-            $manageable_roles = ['membership_manager', 'org_editor'];
+            // null means "no scoped override": keep the legacy default set.
+            // An explicit empty array means the actor may assign nothing.
+            $manageable_roles = $manageableRolesOverride !== null
+                ? array_map('strval', $manageableRolesOverride)
+                : ['membership_manager', 'org_editor'];
             $permissions_modal_config = is_array($this->config['member_management']['permissions_modal'] ?? null)
                 ? $this->config['member_management']['permissions_modal']
                 : [];
@@ -306,9 +310,15 @@ class MembershipRosterWriter
                 $manageable_roles = array_values(array_diff($manageable_roles, $normalized_modal_denylist));
             }
 
+            // Normalize the requested roles so a configured display name
+            // ("Membership Manager") matches its MDP slug. Unknown roles are
+            // dropped before any diff: the writer never removes a role the
+            // actor cannot manage.
+            $normalized_requested_roles = $normalizeRoleList($roles);
+
             // Only consider manageable roles for add/remove operations. Compare against org-scoped
             // role assignments to avoid false positives from roles held in other organizations.
-            $desired_manageable_roles = array_values(array_intersect($roles, $manageable_roles));
+            $desired_manageable_roles = array_values(array_intersect($normalized_requested_roles, $manageable_roles));
             $current_manageable_roles = array_values(array_intersect(
                 $this->reader->getPersonCurrentRolesByOrgId($personUuid, $orgUuid),
                 $manageable_roles

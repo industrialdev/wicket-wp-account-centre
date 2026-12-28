@@ -23,6 +23,23 @@ class ConfigService
     private static ?array $staticConfig = null;
 
     /**
+     * Optional instance-only config override. Set by the org-scoped path
+     * (OrgScopedConfig) so strategies read one scope's config without ever
+     * writing the process-wide static cache.
+     *
+     * @var array|null
+     */
+    private ?array $overrideConfig = null;
+
+    /**
+     * @param array|null $overrideConfig Instance-scoped config; never written to the static cache.
+     */
+    public function __construct(?array $overrideConfig = null)
+    {
+        $this->overrideConfig = $overrideConfig;
+    }
+
+    /**
      * Get the full config array via static accessor.
      *
      * Use this in services that don't have ConfigService injected.
@@ -58,7 +75,7 @@ class ConfigService
      */
     public function getFullConfig(): array
     {
-        return self::getConfig();
+        return $this->overrideConfig ?? self::getConfig();
     }
 
     /**

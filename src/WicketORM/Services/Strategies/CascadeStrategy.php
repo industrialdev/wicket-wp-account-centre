@@ -26,6 +26,16 @@ if (!defined('ABSPATH')) {
 class CascadeStrategy implements RosterManagementStrategy
 {
     /**
+     * @param ConfigService|null $configService Optional scoped config service; defaults to the global one.
+     */
+    public function __construct(?ConfigService $configService = null)
+    {
+        if ($configService !== null) {
+            $this->configService = $configService;
+        }
+    }
+
+    /**
      * @var PermissionService|null
      */
     private $permissionService = null;
@@ -591,11 +601,22 @@ class CascadeStrategy implements RosterManagementStrategy
                 'ended_count' => count($membership_result['ended']),
             ]));
 
-            // End every active person-to-organization connection. Continue-on-error sibling;
-            // no removal-side skip-types config exists today, so pass an empty allowlist
-            // for exact parity with the current modal behavior. A lookup failure fails
-            // closed; per-record errors continue and are logged below.
-            $connection_result = $this->connectionService()->endAllActivePersonOrganizationConnections($person_uuid, $org_id, []);
+            // End every active person-to-organization connection except the
+            // protected relationship types from the config (roster configs
+            // carry them in member_management.addition.protected_relationship_types).
+            // Legacy (unscoped) configs keep ending every active connection:
+            // only a scoped roster config (carries the `roster` key) or an
+            // explicit context list skips protected relationship types.
+            $config = $this->configService()->getFullConfig();
+            $protected_types = isset($config['roster'])
+                ? (array) ($config['member_management']['addition']['protected_relationship_types'] ?? [])
+                : [];
+            $context_protected = (array) ($context['protected_relationship_types'] ?? []);
+            $skip_types = array_values(array_unique(array_merge(
+                array_map('strval', $protected_types),
+                array_map('strval', $context_protected)
+            )));
+            $connection_result = $this->connectionService()->endAllActivePersonOrganizationConnections($person_uuid, $org_id, $skip_types);
             if (is_wp_error($connection_result)) {
                 return new \WP_Error('connection_end_failed', $connection_result->get_error_message());
             }

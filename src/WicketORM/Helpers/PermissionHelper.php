@@ -888,7 +888,7 @@ class PermissionHelper extends Helper
      * @param mixed $org_owner
      * @return string
      */
-    private static function extractOwnerUuid($org_owner): string
+    public static function extractOwnerUuid($org_owner): string
     {
         if (is_array($org_owner)) {
             return (string) ($org_owner['id']

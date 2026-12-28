@@ -827,21 +827,25 @@ class MembershipRosterReader
 
             $activeAt = $this->resolveActiveAt($membershipUuid);
 
-            // Use the same nested endpoint pattern as getMembershipMembers()
-            // GET /organization_memberships/{membershipUuid}/person_memberships
-            $endpoint = '/organization_memberships/' . rawurlencode($membershipUuid) . '/person_memberships';
-            $queryParams = [
-                'page[number]' => 1,
-                'page[size]'   => 100,
-                'filter[active_at]' => $activeAt,
-                // Filter server-side: without it, members beyond roster position 100
-                // can never match (WWID-2707). Same predicate as
-                // MdpClient::hasActivePersonMembershipAssignment().
-                'filter[person_uuid_eq]' => $personUuid,
-                'include'      => 'person,membership',
-            ];
-
-            $response = $client->get($endpoint . '?' . http_build_query($queryParams));
+            // POST /person_memberships/query is the verified lookup for one
+            // person in one membership. The nested GET endpoint silently
+            // returns zero rows for filter[person_uuid_eq] on live MDP (M0
+            // probe), so it is not used here.
+            $response = $client->post('/person_memberships/query?' . http_build_query([
+                'include' => 'person,membership',
+            ]), [
+                'json' => [
+                    'filter' => [
+                        'organization_membership_uuid_in' => [$membershipUuid],
+                        'person_uuid_in' => [$personUuid],
+                        'active_at' => $activeAt,
+                    ],
+                    'page' => [
+                        'number' => 1,
+                        'size' => 10,
+                    ],
+                ],
+            ]);
         } catch (\Throwable $e) {
             \Wicket()->log()->error(
                 'getMemberByPersonUuid API call failed',
@@ -888,11 +892,32 @@ class MembershipRosterReader
             return null;
         }
 
-        // Filter results to find the matching person by person_id
+        // Collect every row matching the person, then prefer the active or
+        // in-grace record (latest ends_at) when duplicates exist.
         $members = $response['data'] ?? [];
-        $matched_member = null;
+        $matched_rows = [];
 
         foreach ($members as $member) {
+            $person_id = $member['relationships']['person']['data']['id'] ?? null;
+            if ($person_id === $personUuid) {
+                $matched_rows[] = $member;
+            }
+        }
+
+        usort($matched_rows, static function (array $a, array $b): int {
+            $aActive = !empty($a['attributes']['active']) || !empty($a['attributes']['in_grace']);
+            $bActive = !empty($b['attributes']['active']) || !empty($b['attributes']['in_grace']);
+
+            if ($aActive !== $bActive) {
+                return $aActive ? -1 : 1;
+            }
+
+            return strcmp((string) ($b['attributes']['ends_at'] ?? ''), (string) ($a['attributes']['ends_at'] ?? ''));
+        });
+
+        $matched_member = null;
+
+        foreach ($matched_rows as $member) {
             $person_id = $member['relationships']['person']['data']['id'] ?? null;
             if ($person_id === $personUuid) {
                 $matched_member = $member;

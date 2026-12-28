@@ -4,6 +4,7 @@ namespace WicketAcc;
 
 use WicketAcc\Blocks\ChangePassword;
 use WicketAcc\Blocks\ManageEmployer;
+use WicketAcc\Blocks\RosterManagement;
 
 // No direct access
 defined('ABSPATH') || exit;
@@ -21,5 +22,6 @@ class InitBlocks extends WicketAcc
         // Initialize blocks
         new ChangePassword();
         new ManageEmployer();
+        new RosterManagement();
     }
 }
