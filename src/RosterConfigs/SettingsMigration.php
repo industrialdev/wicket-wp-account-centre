@@ -16,7 +16,8 @@ defined('ABSPATH') || exit;
  * Additive only: AORM's `wicket_aorm_settings` option is read and never
  * modified, so the legacy read path stays intact and no site changes on
  * upgrade. The trigger is an explicit admin action (or a direct run() call
- * from WP-CLI); a run-once flag refuses a second run.
+ * from WP-CLI); a run-once flag refuses a second run and is claimed
+ * atomically so concurrent triggers cannot create two configs.
  *
  * AORM is not required: keys and defaults are literals here, never WicketAORM
  * class constants, so the migration works whether AORM is active, deactivated,
@@ -24,7 +25,9 @@ defined('ABSPATH') || exit;
  * already-migrated config as the single record.
  *
  * KEY_MAP is the written key map: every one of AORM's 11 settings keys, its
- * destination in the config, and the default when the key is absent.
+ * destination in the config, and the default when the key is absent. Decision
+ * strings are developer-facing diagnostics shown in the admin preview, not
+ * translated UI copy; run warnings are translated.
  *
  * @see atlas://plans/feature-roster-manager-block.md
  */
@@ -36,13 +39,30 @@ final class SettingsMigration
     public const SOURCE_OPTION = 'wicket_aorm_settings';
 
     /**
-     * Run-once flag. Stores the run report once the migration has succeeded.
+     * Run-once flag. Holds a running marker while a run is in flight and the
+     * final report once it has succeeded.
      */
     public const DONE_OPTION = 'wicket_acc_roster_migration_done';
 
     public const ADMIN_ACTION = 'wicket_acc_roster_migrate';
 
     public const NONCE_ACTION = 'wicket_acc_roster_migrate';
+
+    /**
+     * Error codes the admin notice is allowed to display.
+     */
+    private const NOTICE_ERROR_CODES = [
+        'roster_migration_already_run',
+        'roster_migration_flag_failed',
+        'roster_config_name_required',
+        'roster_config_name_too_long',
+        'roster_config_invalid_type',
+        'roster_config_invalid_json_field',
+        'roster_config_create_failed',
+        'roster_config_not_found',
+        'roster_config_invalid_transition',
+        'roster_config_update_failed',
+    ];
 
     /**
      * Name of the single config a run creates.
@@ -60,16 +80,16 @@ final class SettingsMigration
      * Decisions:
      * - roster_type: `relationship` and `direct_assignment` copy 1:1.
      *   `membership_cycle` is a first-class config type with no AORM source
-     *   value; if the option ever carries it, it copies through as
-     *   membership_cycle and the run reports that AORM itself ignores it
-     *   (AORM routes anything but direct_assignment to relationship).
-     *   Any other or absent value falls back to `relationship`, matching
-     *   AORM's own fallback.
-     * - merge_rules: every field defaults to `imported`, matching
-     *   MergeRules::DEFAULT_RULE.
+     *   value; `groups` has no AORM path either. If the option carries one of
+     *   them, the value passes through and the run reports that AORM itself
+     *   ignores it (AORM routes anything but direct_assignment to
+     *   relationship). Any other or absent value falls back to
+     *   `relationship`, matching AORM's own fallback.
+     * - merge_rules: merged onto the 5-field default map, each field default
+     *   `imported`, matching MergeRules::DEFAULT_RULE.
      * - Legacy `wicket/org-roster/config` filter disagreement: the filter
      *   output is code, not stored data. The migrated config carries the
-     *   stored option value; when the filter resolves a different
+     *   stored option value; when a registered filter resolves a different
      *   membership.strategy at migration time, the run records a warning in
      *   its report and the filter keeps winning on the legacy path until M7.
      */
@@ -77,7 +97,7 @@ final class SettingsMigration
         'roster_type' => [
             'destination' => 'roster_type',
             'default' => 'relationship',
-            'decision' => '1:1; membership_cycle passes through; absent/unknown falls back to relationship (AORM fallback)',
+            'decision' => '1:1 for relationship/direct_assignment; groups and membership_cycle pass through with a warning (AORM ignores them); absent/unknown falls back to relationship (AORM fallback)',
         ],
         'base_member_role' => [
             'destination' => 'settings.base_member_role',
@@ -92,7 +112,7 @@ final class SettingsMigration
         'protected_relationship_types' => [
             'destination' => 'settings.protected_relationship_types',
             'default' => [],
-            'decision' => 'copied as stored',
+            'decision' => 'copied as stored, normalized to a string list',
         ],
         'email_address_type' => [
             'destination' => 'settings.email_address_type',
@@ -112,17 +132,17 @@ final class SettingsMigration
         'security_roles' => [
             'destination' => 'settings.security_roles',
             'default' => [],
-            'decision' => 'copied as stored',
+            'decision' => 'copied as stored, normalized to a string list',
         ],
         'sync_batch_size' => [
             'destination' => 'settings.sync_batch_size',
             'default' => 50,
-            'decision' => 'default matches SyncJobRunner::DEFAULT_BATCH_SIZE',
+            'decision' => 'positive int; default matches SyncJobRunner::DEFAULT_BATCH_SIZE',
         ],
         'cleanup_ttl_days' => [
             'destination' => 'settings.cleanup_ttl_days',
             'default' => 30,
-            'decision' => 'default matches SettingsPage::DEFAULT_CLEANUP_TTL_DAYS',
+            'decision' => 'positive int; default matches SettingsPage::DEFAULT_CLEANUP_TTL_DAYS',
         ],
         'merge_rules' => [
             'destination' => 'settings.merge_rules',
@@ -133,11 +153,22 @@ final class SettingsMigration
                 'phone' => 'imported',
                 'title' => 'imported',
             ],
-            'decision' => "default matches MergeRules::DEFAULT_RULE ('imported' per field)",
+            'decision' => "merged onto the default map, each field matches MergeRules::DEFAULT_RULE ('imported')",
         ],
     ];
 
+    private const MERGE_RULE_FIELDS = ['first_name', 'last_name', 'email', 'phone', 'title'];
+
+    private const MERGE_RULE_VALUES = ['imported', 'original'];
+
     public function __construct(private ?ConfigService $configs = null)
+    {
+    }
+
+    /**
+     * Hook the manual admin-post trigger. Call once at plugin boot.
+     */
+    public function register(): void
     {
         add_action('admin_post_' . self::ADMIN_ACTION, [$this, 'handleAdminPost']);
     }
@@ -159,12 +190,13 @@ final class SettingsMigration
     {
         $done = get_option(self::DONE_OPTION);
 
-        return is_array($done) ? $done : null;
+        return is_array($done) && isset($done['config_id']) ? $done : null;
     }
 
     /**
      * Read-only preview for the admin screen: one row per AORM key with the
-     * stored value (or the default), the destination, and the decision.
+     * resolved value (normalized stored value or default), the destination,
+     * and the decision.
      *
      * @return array<int, array{key: string, destination: string, value: mixed, default: mixed, decision: string}>
      */
@@ -177,7 +209,7 @@ final class SettingsMigration
             $rows[] = [
                 'key' => $key,
                 'destination' => $entry['destination'],
-                'value' => array_key_exists($key, $source) ? $source[$key] : $entry['default'],
+                'value' => $this->resolveValue($key, $source),
                 'default' => $entry['default'],
                 'decision' => $entry['decision'],
             ];
@@ -193,7 +225,13 @@ final class SettingsMigration
      */
     public function run(): array|WP_Error
     {
-        if ($this->isDone()) {
+        // WP-CLI and REST never fire admin_init, so the schema gate may not
+        // have run yet on a freshly upgraded site.
+        if (class_exists(Migrator::class) && method_exists(Migrator::class, 'run')) {
+            (new Migrator())->run();
+        }
+
+        if (!$this->claimRun()) {
             return new WP_Error(
                 'roster_migration_already_run',
                 __('The settings migration has already run.', 'wicket-acc'),
@@ -205,7 +243,7 @@ final class SettingsMigration
         $rosterType = ConfigService::TYPE_RELATIONSHIP;
 
         foreach (self::KEY_MAP as $key => $entry) {
-            $value = array_key_exists($key, $source) ? $source[$key] : $entry['default'];
+            $value = $this->resolveValue($key, $source);
 
             if ($entry['destination'] === 'roster_type') {
                 $rosterType = $this->mapRosterType($value);
@@ -224,14 +262,16 @@ final class SettingsMigration
         ]);
 
         if ($created instanceof WP_Error) {
+            delete_option(self::DONE_OPTION);
+
             return $created;
         }
 
         $published = $service->publish((int) $created['id']);
 
         if ($published instanceof WP_Error) {
-            // Roll the draft back so a failed run leaves no stray config.
-            $service->delete((int) $created['id']);
+            $this->rollbackDraft($service, (int) $created['id']);
+            delete_option(self::DONE_OPTION);
 
             return $published;
         }
@@ -239,12 +279,20 @@ final class SettingsMigration
         $report = [
             'config_id' => (int) $created['id'],
             'migrated_at' => current_time('mysql', true),
-            'source_present' => $source !== [],
+            'source_present' => array_intersect_key($source, self::KEY_MAP) !== [],
             'roster_type' => $rosterType,
             'warnings' => $this->disagreements($rosterType, $source),
         ];
 
-        update_option(self::DONE_OPTION, $report, false);
+        if (update_option(self::DONE_OPTION, $report, false) === false) {
+            $this->rollbackDraft($service, (int) $created['id']);
+            delete_option(self::DONE_OPTION);
+
+            return new WP_Error(
+                'roster_migration_flag_failed',
+                __('The migration run-once flag could not be stored.', 'wicket-acc'),
+            );
+        }
 
         return $report;
     }
@@ -254,26 +302,44 @@ final class SettingsMigration
      */
     public function handleAdminPost(): void
     {
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+            wp_die(
+                esc_html__('This action requires POST.', 'wicket-acc'),
+                '',
+                ['response' => 405],
+            );
+        }
+
         if (!current_user_can(AdminMenu::CAPABILITY)) {
-            wp_die(esc_html__('You do not have permission to run this migration.', 'wicket-acc'));
+            wp_die(
+                esc_html__('You do not have permission to run this migration.', 'wicket-acc'),
+                '',
+                ['response' => 403],
+            );
         }
 
         check_admin_referer(self::NONCE_ACTION);
 
         $result = $this->run();
-        $status = $result instanceof WP_Error ? 'error' : 'done';
+        $args = [
+            'page' => AdminMenu::MENU_SLUG,
+            'roster_migration' => $result instanceof WP_Error ? 'error' : 'done',
+        ];
 
-        wp_safe_redirect(
-            add_query_arg(
-                [
-                    'page' => AdminMenu::MENU_SLUG,
-                    'roster_migration' => $status,
-                    'roster_migration_code' => $result instanceof WP_Error ? $result->get_error_code() : '',
-                ],
-                admin_url('admin.php'),
-            )
-        );
+        if ($result instanceof WP_Error) {
+            $args['roster_migration_code'] = $result->get_error_code();
+        }
+
+        wp_safe_redirect(add_query_arg($args, admin_url('admin.php')));
         exit;
+    }
+
+    /**
+     * Whether a run error code is safe to display in the admin notice.
+     */
+    public static function isNoticeErrorCode(string $code): bool
+    {
+        return in_array($code, self::NOTICE_ERROR_CODES, true);
     }
 
     /**
@@ -293,6 +359,118 @@ final class SettingsMigration
     }
 
     /**
+     * Claim the run-once flag atomically. False when a run already happened
+     * or another run is in flight.
+     */
+    private function claimRun(): bool
+    {
+        if (get_option(self::DONE_OPTION) !== false) {
+            return false;
+        }
+
+        return add_option(self::DONE_OPTION, ['status' => 'running'], '', 'no');
+    }
+
+    /**
+     * Resolve one key's value from the stored option: normalized stored value
+     * when present and usable, the key-map default otherwise.
+     */
+    private function resolveValue(string $key, array $source): mixed
+    {
+        $default = self::KEY_MAP[$key]['default'];
+        $value = $source[$key] ?? null;
+
+        if ($value === null) {
+            return $default;
+        }
+
+        return match ($key) {
+            'merge_rules' => $this->normalizeMergeRules($value, $default),
+            'security_roles', 'protected_relationship_types' => $this->normalizeSlugList($value),
+            'sync_batch_size', 'cleanup_ttl_days' => $this->normalizePositiveInt($value, $default),
+            'roster_type', 'base_member_role', 'relationship_type', 'email_address_type', 'phone_number_type', 'phone_match_type' => is_scalar($value) ? trim((string) $value) : $default,
+            default => $value,
+        };
+    }
+
+    /**
+     * Merge stored merge_rules onto the 5-field default map; invalid or
+     * missing fields keep the default rule.
+     */
+    private function normalizeMergeRules(mixed $value, array $default): array
+    {
+        $value = is_array($value) ? $value : [];
+        $out = [];
+
+        foreach (self::MERGE_RULE_FIELDS as $field) {
+            $rule = $value[$field] ?? null;
+            $out[$field] = is_string($rule) && in_array($rule, self::MERGE_RULE_VALUES, true)
+                ? $rule
+                : $default[$field];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Slug list: arrays are filtered to non-empty strings; a comma-separated
+     * string (how AORM's settings form posts security_roles) is split.
+     *
+     * @return string[]
+     */
+    private function normalizeSlugList(mixed $value): array
+    {
+        if (is_string($value)) {
+            $value = explode(',', $value);
+        }
+
+        if (!is_array($value)) {
+            return [];
+        }
+
+        $out = [];
+
+        foreach ($value as $item) {
+            if (is_string($item) || is_int($item) || is_float($item)) {
+                $item = trim((string) $item);
+                if ($item !== '') {
+                    $out[] = $item;
+                }
+            }
+        }
+
+        return array_values($out);
+    }
+
+    private function normalizePositiveInt(mixed $value, int $default): int
+    {
+        if (!is_numeric($value)) {
+            return $default;
+        }
+
+        $int = (int) $value;
+
+        return $int > 0 ? $int : $default;
+    }
+
+    /**
+     * Remove a draft created by a failed run.
+     */
+    private function rollbackDraft(ConfigService $service, int $id): void
+    {
+        $deleted = $service->delete($id);
+
+        if ($deleted instanceof WP_Error) {
+            // Leave a trace: a stray draft would otherwise be silent.
+            error_log(sprintf(
+                'wicket-acc roster migration rollback failed for config %d: %s',
+                $id,
+                $deleted->get_error_code(),
+            ));
+        }
+    }
+
+    /**
      * Legacy-path warnings recorded in the run report. Never alters the
      * migrated config: the legacy filter keeps winning until M7.
      *
@@ -301,19 +479,25 @@ final class SettingsMigration
     private function disagreements(string $rosterType, array $source): array
     {
         $warnings = [];
+        $storedType = is_string($source['roster_type'] ?? null) ? $source['roster_type'] : '';
 
-        if (($source['roster_type'] ?? null) === ConfigService::TYPE_MEMBERSHIP_CYCLE) {
-            $warnings[] = 'roster_type=membership_cycle was stored in AORM settings; AORM itself ignores it and routes to relationship.';
+        if (in_array($storedType, [ConfigService::TYPE_MEMBERSHIP_CYCLE, ConfigService::TYPE_GROUPS], true)) {
+            $warnings[] = sprintf(
+                /* translators: %s: roster type value stored in AORM settings. */
+                __('roster_type=%s was stored in AORM settings; AORM itself ignores it and routes to relationship.', 'wicket-acc'),
+                $storedType,
+            );
         }
 
-        $legacyStrategy = $this->legacyFilterStrategy();
+        $legacyStrategy = $this->legacyFilterStrategy($warnings);
 
         if ($legacyStrategy !== null) {
             $expected = $this->strategyForType($rosterType);
 
             if ($legacyStrategy !== $expected) {
                 $warnings[] = sprintf(
-                    'The wicket/org-roster/config filter resolves membership.strategy=%s but the migrated config type is %s (legacy strategy %s). The filter keeps winning on the legacy path until M7.',
+                    /* translators: 1: legacy strategy, 2: migrated config type, 3: expected legacy strategy. */
+                    __('The wicket/org-roster/config filter resolves membership.strategy=%1$s but the migrated config type is %2$s (legacy strategy %3$s). The filter keeps winning on the legacy path until M7.', 'wicket-acc'),
                     $legacyStrategy,
                     $rosterType,
                     $expected,
@@ -326,10 +510,21 @@ final class SettingsMigration
 
     /**
      * Strategy the legacy read path resolves at migration time, or null when
-     * it cannot be read (absent class, disabled, or filter error).
+     * it cannot be read: OrgMan disabled, no filter registered on either
+     * legacy hook, absent class, or filter error.
+     *
+     * @param string[] $warnings Appended to when the legacy filter throws.
      */
-    private function legacyFilterStrategy(): ?string
+    private function legacyFilterStrategy(array &$warnings): ?string
     {
+        if (!apply_filters('wicket/org-roster/enabled', true)) {
+            return null;
+        }
+
+        if (!has_filter('wicket/org-roster/config') && !has_filter('wicket/acc/orgman/config')) {
+            return null;
+        }
+
         $class = '\\WicketORM\\Config\\OrgManConfig';
 
         if (!class_exists($class) || !method_exists($class, 'get')) {
@@ -338,7 +533,13 @@ final class SettingsMigration
 
         try {
             $config = $class::get();
-        } catch (\Throwable) {
+        } catch (\Throwable $e) {
+            $warnings[] = sprintf(
+                /* translators: %s: exception class name. */
+                __('The legacy wicket/org-roster/config filter failed to evaluate (%s).', 'wicket-acc'),
+                get_class($e),
+            );
+
             return null;
         }
 

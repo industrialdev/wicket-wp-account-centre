@@ -132,9 +132,12 @@ final class AdminMenu
         $migration = new SettingsMigration();
         $report = $migration->report();
 
-        if (isset($_GET['roster_migration'])) {
-            $status = sanitize_key((string) $_GET['roster_migration']);
-            $code = isset($_GET['roster_migration_code']) ? sanitize_key((string) $_GET['roster_migration_code']) : '';
+        if (isset($_GET['roster_migration']) && is_string($_GET['roster_migration'])) {
+            $status = sanitize_key(wp_unslash($_GET['roster_migration']));
+            $rawCode = isset($_GET['roster_migration_code']) && is_string($_GET['roster_migration_code'])
+                ? sanitize_key(wp_unslash($_GET['roster_migration_code']))
+                : '';
+            $code = SettingsMigration::isNoticeErrorCode($rawCode) ? $rawCode : '';
             if ($status === 'done') {
                 echo '<div class="notice notice-success"><p>' . esc_html__('Settings migration complete.', 'wicket-acc') . '</p></div>';
             } elseif ($status === 'error') {
@@ -177,10 +180,11 @@ final class AdminMenu
                 </thead>
                 <tbody>
                     <?php foreach ($migration->preview() as $row) : ?>
+                        <?php $encoded = wp_json_encode($row['value']); ?>
                         <tr>
                             <td><code><?php echo esc_html($row['key']); ?></code></td>
                             <td><code><?php echo esc_html($row['destination']); ?></code></td>
-                            <td><code><?php echo esc_html(wp_json_encode($row['value'])); ?></code></td>
+                            <td><code><?php echo esc_html($encoded !== false ? $encoded : ''); ?></code></td>
                             <td><?php echo esc_html($row['decision']); ?></td>
                         </tr>
                     <?php endforeach; ?>
