@@ -104,6 +104,8 @@ final class ConfigService
             return $devValidation;
         }
 
+        $developerSettings = $this->sanitizeDeveloperSettings($data['developer_settings'] ?? null);
+
         global $wpdb;
 
         $now = current_time('mysql', true);
@@ -115,7 +117,7 @@ final class ConfigService
                 'roster_type' => $rosterType,
                 'status' => self::STATUS_DRAFT,
                 'settings' => $this->encode($data['settings'] ?? null),
-                'developer_settings' => $this->encode($data['developer_settings'] ?? null),
+                'developer_settings' => $this->encode($developerSettings),
                 'created_at' => $now,
                 'updated_at' => $now,
             ],
@@ -195,7 +197,11 @@ final class ConfigService
                     return $validation;
                 }
 
-                $columns[$field] = $this->encode($data[$field]);
+                $value = $field === 'developer_settings'
+                    ? $this->sanitizeDeveloperSettings($data[$field])
+                    : $data[$field];
+
+                $columns[$field] = $this->encode($value);
             }
         }
 
@@ -377,6 +383,196 @@ final class ConfigService
     public function restore(int $id): array|WP_Error
     {
         return $this->transition($id, 'restore');
+    }
+
+    /**
+     * Build the org-scoped config and strategy pair for one org or group
+     * (plan M4 T1).
+     *
+     * Looks up the org binding first, then the group binding. Returns:
+     * - null when the UUID is unbound and the wicket/roster-config/resolve
+     *   filter supplies no config;
+     * - WP_Error('roster_config_unusable') when a binding exists but its
+     *   config is missing or not published (callers must not fall back to
+     *   the global config);
+     * - WP_Error when the binding lookup itself failed.
+     *
+     * Never writes the global WicketORM ConfigService static cache: the
+     * strategy pair reads an instance-only scoped config service.
+     *
+     * @return OrgScopedConfig|WP_Error|null
+     */
+    public function forOrg(string $uuid): OrgScopedConfig|WP_Error|null
+    {
+        $uuid = strtolower(trim($uuid));
+
+        if ($uuid === '' || !wp_is_uuid($uuid) || $uuid === '00000000-0000-0000-0000-000000000000') {
+            return null;
+        }
+
+        $binding = $this->bindingForOrg($uuid);
+        $kind = 'org';
+
+        if ($binding === null) {
+            $binding = $this->bindingForGroup($uuid);
+            $kind = 'group';
+        }
+
+        if ($binding instanceof WP_Error) {
+            return $binding;
+        }
+
+        if (!is_array($binding)) {
+            // Unbound: the resolve filter may still supply a config (contract:
+            // first argument is the config array or null).
+            $resolved = apply_filters('wicket/roster-config/resolve', null, $uuid);
+
+            if (!is_array($resolved)) {
+                return null;
+            }
+
+            return $this->scopedFromConfig($resolved, $uuid, $kind, [
+                'id' => 0,
+                'name' => '',
+                'roster_type' => '',
+                'status' => self::STATUS_PUBLISHED,
+                'settings' => [],
+                'developer_settings' => [],
+            ]);
+        }
+
+        $config = $this->get((int) ($binding['config_id'] ?? 0));
+
+        if ($config === null || $config['status'] !== self::STATUS_PUBLISHED) {
+            return new WP_Error(
+                'roster_config_unusable',
+                __('The bound roster configuration is not published.', 'wicket-acc'),
+            );
+        }
+
+        $strategyName = $this->strategyNameForType((string) $config['roster_type']);
+        $base = $this->buildScopedConfig($config, $strategyName, $uuid, $kind);
+
+        // The resolve filter is consulted ONLY here, on the org-scoped path.
+        $scoped = apply_filters('wicket/roster-config/resolve', $base, $uuid);
+
+        if ($scoped === null) {
+            return null;
+        }
+
+        if (!is_array($scoped)) {
+            $scoped = $base;
+        }
+
+        $scopedStrategy = $scoped['membership']['strategy'] ?? null;
+        $scopedStrategy = is_string($scopedStrategy) && $scopedStrategy !== '' ? $scopedStrategy : $strategyName;
+
+        return new OrgScopedConfig(
+            $uuid,
+            $kind,
+            $scoped,
+            $this->strategyForName($scopedStrategy, $scoped),
+            $config,
+        );
+    }
+
+    /**
+     * Build a scoped pair from a config supplied by the resolve filter for an
+     * unbound UUID.
+     *
+     * @param array<string, mixed> $scoped
+     * @param array<string, mixed> $rosterConfig
+     */
+    private function scopedFromConfig(array $scoped, string $uuid, string $kind, array $rosterConfig): OrgScopedConfig
+    {
+        $strategyName = $scoped['membership']['strategy'] ?? null;
+        $strategyName = is_string($strategyName) && $strategyName !== '' ? $strategyName : 'cascade';
+
+        return new OrgScopedConfig(
+            $uuid,
+            $kind,
+            $scoped,
+            $this->strategyForName($strategyName, $scoped),
+            $rosterConfig,
+        );
+    }
+
+    /**
+     * Map a roster config type onto a WicketORM strategy name.
+     */
+    public function strategyNameForType(string $rosterType): string
+    {
+        return match ($rosterType) {
+            self::TYPE_DIRECT_ASSIGNMENT => 'direct',
+            self::TYPE_GROUPS => 'groups',
+            self::TYPE_MEMBERSHIP_CYCLE => 'membership_cycle',
+            // cascading and legacy relationship rely on the MDP cascade.
+            default => 'cascade',
+        };
+    }
+
+    /**
+     * Build the WicketORM-shaped config array for one scope. Starts from the
+     * global defaults (read-only) and overlays the roster config's values.
+     *
+     * @param array<string, mixed> $config
+     * @return array<string, mixed>
+     */
+    private function buildScopedConfig(array $config, string $strategyName, string $uuid, string $kind): array
+    {
+        $scoped = \WicketORM\Config\OrgManConfig::get();
+        $settings = is_array($config['settings'] ?? null) ? $config['settings'] : [];
+
+        $scoped['membership']['strategy'] = $strategyName;
+
+        $relationshipType = trim((string) ($settings['relationship_type'] ?? ''));
+
+        if ($relationshipType !== '') {
+            $scoped['relationships']['defaults']['type'] = $relationshipType;
+            $scoped['relationships']['addition']['type'] = $relationshipType;
+        }
+
+        $baseMemberRole = trim((string) ($settings['base_member_role'] ?? ''));
+
+        if ($baseMemberRole !== '') {
+            $scoped['member_management']['addition']['base_member_role'] = $baseMemberRole;
+        }
+
+        if (isset($settings['protected_relationship_types']) && is_array($settings['protected_relationship_types'])) {
+            $scoped['member_management']['addition']['protected_relationship_types'] = array_values(
+                array_map('strval', $settings['protected_relationship_types'])
+            );
+        }
+
+        $scoped['roster'] = [
+            'config_id' => (int) ($config['id'] ?? 0),
+            'roster_type' => (string) ($config['roster_type'] ?? ''),
+            'settings' => $settings,
+            'developer_settings' => is_array($config['developer_settings'] ?? null) ? $config['developer_settings'] : [],
+            'uuid' => $uuid,
+            'kind' => $kind,
+        ];
+
+        return $scoped;
+    }
+
+    /**
+     * Build the strategy for a scope, backed by an instance-only WicketORM
+     * ConfigService carrying the scoped config. The global static cache is
+     * never written.
+     *
+     * @param array<string, mixed> $scopedConfig
+     */
+    private function strategyForName(string $name, array $scopedConfig): \WicketORM\Services\Strategies\RosterManagementStrategy
+    {
+        $configService = new \WicketORM\Services\ConfigService($scopedConfig);
+
+        return match ($name) {
+            'direct' => new \WicketORM\Services\Strategies\DirectAssignmentStrategy($configService),
+            'groups' => new \WicketORM\Services\Strategies\GroupsStrategy($configService),
+            'membership_cycle' => new \WicketORM\Services\Strategies\MembershipCycleStrategy($configService),
+            default => new \WicketORM\Services\Strategies\CascadeStrategy($configService),
+        };
     }
 
     /**
@@ -831,6 +1027,27 @@ final class ConfigService
         $row['group_uuid'] = $row['group_uuid'] !== null ? (string) $row['group_uuid'] : null;
 
         return $row;
+    }
+
+    /**
+     * Custom CSS is sanitized at the storage layer too, so a save through
+     * REST or the service can never store an injection payload. Other
+     * developer settings pass through untouched.
+     *
+     * @param array<string, mixed>|null $developer
+     * @return array<string, mixed>|null
+     */
+    private function sanitizeDeveloperSettings(?array $developer): ?array
+    {
+        if ($developer === null) {
+            return null;
+        }
+
+        if (array_key_exists('custom_css', $developer) && is_string($developer['custom_css'])) {
+            $developer['custom_css'] = SettingsSchema::sanitizeCustomCss($developer['custom_css']);
+        }
+
+        return $developer;
     }
 
     /**

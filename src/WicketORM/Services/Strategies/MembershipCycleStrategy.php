@@ -24,6 +24,16 @@ if (!defined('ABSPATH')) {
 class MembershipCycleStrategy implements RosterManagementStrategy
 {
     /**
+     * @param ConfigService|null $configService Optional scoped config service; defaults to the global one.
+     */
+    public function __construct(?ConfigService $configService = null)
+    {
+        if ($configService !== null) {
+            $this->configService = $configService;
+        }
+    }
+
+    /**
      * @var DirectAssignmentStrategy|null
      */
     private $directStrategy = null;
@@ -213,7 +223,7 @@ class MembershipCycleStrategy implements RosterManagementStrategy
     private function directStrategy(): DirectAssignmentStrategy
     {
         if (!isset($this->directStrategy)) {
-            $this->directStrategy = new DirectAssignmentStrategy();
+            $this->directStrategy = new DirectAssignmentStrategy($this->configService);
         }
 
         return $this->directStrategy;

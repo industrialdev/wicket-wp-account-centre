@@ -614,14 +614,23 @@ final class SettingsSchema
         return null;
     }
 
-    private static function sanitizeCustomCss(string $css): string
+    /**
+     * Strip the injection vectors the plan forbids from custom CSS. Runs to a
+     * fixed point so nested strings cannot reconstruct a forbidden token.
+     */
+    public static function sanitizeCustomCss(string $css): string
     {
-        // Strip comments first so obfuscated payloads cannot hide in them.
-        $css = (string) preg_replace('#/\*.*?\*/#s', '', $css);
-        $css = (string) preg_replace('#</style#i', '', $css);
-        $css = (string) preg_replace('/@import[^;]*(;|$)/i', '', $css);
-        $css = (string) preg_replace('/expression\s*\([^)]*\)/i', '', $css);
-        $css = (string) preg_replace('/url\s*\([^)]*\)/i', '', $css);
+        $previous = null;
+
+        while ($previous !== $css) {
+            $previous = $css;
+            $css = (string) preg_replace('#/\*.*?\*/#s', '', $css);
+            $css = (string) preg_replace('#</style#i', '', $css);
+            $css = (string) preg_replace('/@import/i', '', $css);
+            $css = (string) preg_replace('/expression\s*\(/i', '', $css);
+            $css = (string) preg_replace('/url\s*\(/i', '', $css);
+            $css = str_replace(['<', '>', '\\'], '', $css);
+        }
 
         return sanitize_textarea_field($css);
     }
